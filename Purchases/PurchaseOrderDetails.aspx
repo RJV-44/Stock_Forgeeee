@@ -98,7 +98,7 @@
                         <th style="padding: 12px 20px; text-align: right; font-weight: 600;">Tax</th>
                         <th style="padding: 12px 20px; text-align: right; font-weight: 600;">Total</th>
                     </tr>
-                </thead>
+                  </thead>
                 <tbody style="divide-y: 1px solid #E5E7EB;">
                     <tr style="border-bottom: 1px solid #F3F4F6;">
                         <td style="padding: 16px 20px;">

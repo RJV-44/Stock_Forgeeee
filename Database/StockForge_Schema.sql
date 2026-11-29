@@ -510,10 +510,10 @@ GO
 -- Seed Admin Users
 SET IDENTITY_INSERT dbo.Users ON;
 INSERT INTO dbo.Users (UserId, FullName, Email, PasswordHash, RoleId, Phone, IsActive) VALUES
-    (1, N'Admin User',       N'admin@stockforge.com',   N'AdminPass123!',   1, N'+91 98765 00001', 1),
-    (2, N'Store Manager',    N'manager@hardware.com',   N'Manager123!',     2, N'+91 98765 00002', 1),
-    (3, N'Counter Staff',    N'staff@hardware.com',     N'Staff123!',       3, N'+91 98765 00003', 1),
-    (4, N'Rajvi Lunagariya', N'rajvi@stockforge.in',    N'RajviPass123!',   1, N'+91 98765 43210', 1);
+    (1, N'Admin User',       N'admin@stockforge.com',   N'SF1;100000;rlErQQyohL8TdDVANOdzeA==;2OOMmppP6Yjgl+/qwILbBpdPtOOG/JlQIo/s5KpEmvk=',   1, N'+91 98765 00001', 1),
+    (2, N'Store Manager',    N'manager@hardware.com',   N'SF1;100000;DNbwPC+5I0fd107lSVyoGg==;LcCkr5mWfKvvmXKMG9oeClK2f1At+CAn1lx9LGMQOIc=',     2, N'+91 98765 00002', 1),
+    (3, N'Counter Staff',    N'staff@hardware.com',     N'SF1;100000;4gOIpjAnV2cV13waIzPAzw==;ubonNgh+7pLJis8Xje3NsbWWkZaiy2p6Kjt10rqXUe8=',       3, N'+91 98765 00003', 1),
+    (4, N'Rajvi Lunagariya', N'rajvi@stockforge.in',    N'SF1;100000;NZXOvvFTJmr1MNDbopMZkA==;y++a0IR8aBdeQj6H5B3Lx4qPQOKkg5WXSU8w7RLz0ts=',   1, N'+91 98765 43210', 1);
 SET IDENTITY_INSERT dbo.Users OFF;
 GO
 

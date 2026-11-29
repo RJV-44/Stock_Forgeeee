@@ -57,10 +57,12 @@
             <span>Reports</span>
         </a>
 
+        <% if (CanViewSettings) { %>
         <a href="<%= ResolveUrl("~/Settings/Settings.aspx") %>" class="nav-item <%= IsActive("settings") %>">
             <i class="bi bi-gear"></i>
             <span>Settings</span>
         </a>
+        <% } %>
 
     </nav>
 

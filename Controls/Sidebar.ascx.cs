@@ -5,6 +5,17 @@ namespace Stock_Forgeeee.Controls
 {
     public partial class Sidebar : UserControl
     {
+        protected bool CanViewSettings
+        {
+            get
+            {
+                string role = Session["UserRole"] as string;
+                return string.Equals(role, "System Admin", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(role, "Store Manager", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
 

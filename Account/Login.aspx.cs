@@ -1,5 +1,7 @@
 using System;
 using System.Web.UI;
+using System.Web.Security;
+using Stock_Forgeeee.DataAccess;
 
 namespace Stock_Forgeeee.Account
 {
@@ -47,48 +49,36 @@ namespace Stock_Forgeeee.Account
                 return;
             }
 
-            // Authenticate and establish session
-            Session["UserEmail"] = email;
-            Session["UserName"] = email.Contains("@") ? email.Split('@')[0] : email;
+            AuthResult result = new AuthService().Authenticate(email, password);
+            if (!result.Succeeded)
+            {
+                pnlAlert.Visible = true;
+                lblAlertMessage.Text = result.Message;
+                return;
+            }
+
+            Session.Clear();
+            Session["UserId"] = result.User.UserId;
+            Session["UserEmail"] = result.User.Email;
+            Session["UserName"] = result.User.FullName;
+            Session["UserRole"] = result.User.RoleName;
             Session["IsAuthenticated"] = true;
 
-            Response.Redirect("~/Dashboard.aspx");
+            FormsAuthenticationTicket ticket = new FormsAuthenticationTicket(
+                1, result.User.Email, DateTime.Now, DateTime.Now.AddMinutes(20),
+                chkRemember.Checked, result.User.RoleName, FormsAuthentication.FormsCookiePath);
+            string encryptedTicket = FormsAuthentication.Encrypt(ticket);
+            Response.Cookies.Add(new System.Web.HttpCookie(FormsAuthentication.FormsCookieName, encryptedTicket));
+
+            Response.Redirect(GetSafeReturnUrl());
         }
 
-        protected void btnDemoAdmin_Click(object sender, EventArgs e)
+        private string GetSafeReturnUrl()
         {
-            txtEmail.Text = "admin@stockforge.com";
-            txtPassword.Attributes["value"] = "AdminPass123!";
-            Session["UserEmail"] = "admin@stockforge.com";
-            Session["UserName"] = "Admin User";
-            Session["UserRole"] = "System Admin";
-            Session["IsAuthenticated"] = true;
-
-            Response.Redirect("~/Dashboard.aspx");
-        }
-
-        protected void btnDemoManager_Click(object sender, EventArgs e)
-        {
-            txtEmail.Text = "manager@hardware.com";
-            txtPassword.Attributes["value"] = "Manager123!";
-            Session["UserEmail"] = "manager@hardware.com";
-            Session["UserName"] = "Store Manager";
-            Session["UserRole"] = "Manager";
-            Session["IsAuthenticated"] = true;
-
-            Response.Redirect("~/Dashboard.aspx");
-        }
-
-        protected void btnDemoStaff_Click(object sender, EventArgs e)
-        {
-            txtEmail.Text = "staff@hardware.com";
-            txtPassword.Attributes["value"] = "Staff123!";
-            Session["UserEmail"] = "staff@hardware.com";
-            Session["UserName"] = "Counter Staff";
-            Session["UserRole"] = "Staff";
-            Session["IsAuthenticated"] = true;
-
-            Response.Redirect("~/Dashboard.aspx");
+            string returnUrl = Request.QueryString["ReturnUrl"];
+            if (!string.IsNullOrWhiteSpace(returnUrl) && returnUrl.StartsWith("/"))
+                return ResolveUrl(returnUrl);
+            return ResolveUrl("~/Dashboard.aspx");
         }
     }
 }

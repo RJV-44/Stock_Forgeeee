@@ -10,8 +10,5 @@ namespace Stock_Forgeeee.Account
         protected global::System.Web.UI.WebControls.RequiredFieldValidator rfvPassword;
         protected global::System.Web.UI.WebControls.CheckBox chkRemember;
         protected global::System.Web.UI.WebControls.Button btnLogin;
-        protected global::System.Web.UI.WebControls.Button btnDemoAdmin;
-        protected global::System.Web.UI.WebControls.Button btnDemoManager;
-        protected global::System.Web.UI.WebControls.Button btnDemoStaff;
     }
 }

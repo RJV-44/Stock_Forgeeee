@@ -138,9 +138,15 @@
     <Content Include="Users\UserManagement.aspx" />
     <Content Include="Site.Master" />
     <Content Include="Web.config" />
+    <Content Include="Global.asax" />
     <Content Include="Database\StockForge.mdf" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Global.asax.cs">
+      <DependentUpon>Global.asax</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="DataAccess\AuthService.cs" />
     <Compile Include="Controls\Sidebar.ascx.cs">
       <DependentUpon>Sidebar.ascx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>

@@ -320,13 +320,6 @@
                 <!-- Submit Button -->
                 <asp:Button ID="btnLogin" runat="server" Text="Sign In" OnClick="btnLogin_Click" CssClass="btn-submit" />
 
-                <!-- Hidden Demo Buttons for designer compatibility -->
-                <div style="display: none;">
-                    <asp:Button ID="btnDemoAdmin" runat="server" OnClick="btnDemoAdmin_Click" Text="Demo Admin" />
-                    <asp:Button ID="btnDemoManager" runat="server" OnClick="btnDemoManager_Click" Text="Demo Manager" />
-                    <asp:Button ID="btnDemoStaff" runat="server" Text="Demo Staff" />
-                </div>
-
                 <!-- Bottom Link -->
                 <div class="bottom-link">
                     Don't have an account? <a href="<%= ResolveUrl("~/Account/Register.aspx") %>">Get Started</a>
