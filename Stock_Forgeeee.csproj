@@ -147,6 +147,7 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="DataAccess\AuthService.cs" />
+    <Compile Include="DataAccess\AccountService.cs" />
     <Compile Include="Controls\Sidebar.ascx.cs">
       <DependentUpon>Sidebar.ascx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>

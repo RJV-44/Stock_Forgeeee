@@ -1,5 +1,6 @@
 using System;
 using System.Web.UI;
+using Stock_Forgeeee.DataAccess;
 
 namespace Stock_Forgeeee.Account
 {
@@ -42,9 +43,22 @@ namespace Stock_Forgeeee.Account
                 return;
             }
 
+            try
+            {
+                string resetUrl = new AccountService().CreatePasswordReset(
+                    email,
+                    new Uri(Request.Url.GetLeftPart(UriPartial.Authority) +
+                             ResolveUrl("~/Account/ResetPassword.aspx")));
+                // Do not reveal whether an account exists or is active.
+            }
+            catch
+            {
+                // Generic response prevents database and mail configuration details from leaking.
+            }
+
             pnlAlert.Visible = true;
             pnlAlert.CssClass = "auth-alert-box auth-alert-success";
-            lblAlertMessage.Text = "Password reset instructions have been sent to " + email + ". Please check your inbox.";
+            lblAlertMessage.Text = "If that account is active, password reset instructions have been sent.";
             txtEmail.Text = string.Empty;
         }
     }

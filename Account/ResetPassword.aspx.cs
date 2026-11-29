@@ -1,5 +1,6 @@
 using System;
 using System.Web.UI;
+using Stock_Forgeeee.DataAccess;
 
 namespace Stock_Forgeeee.Account
 {
@@ -50,12 +51,41 @@ namespace Stock_Forgeeee.Account
                 lblAlertMessage.Text = "Passwords do not match.";
                 return;
             }
+            if (!HasStrongPassword(newPassword))
+            {
+                pnlAlert.Visible = true;
+                pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
+                lblAlertMessage.Text = "Password must contain uppercase, lowercase, a number, and a special character.";
+                return;
+            }
+
+            string token = Request.QueryString["token"];
+            if (string.IsNullOrWhiteSpace(token) ||
+                !new AccountService().ResetPassword(token, newPassword))
+            {
+                pnlAlert.Visible = true;
+                pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
+                lblAlertMessage.Text = "This password reset link is invalid or has expired.";
+                return;
+            }
 
             pnlAlert.Visible = true;
             pnlAlert.CssClass = "auth-alert-box auth-alert-success";
-            lblAlertMessage.Text = "Your password has been successfully updated! Redirecting to login...";
+            lblAlertMessage.Text = "Your password has been successfully updated.";
+            Response.Redirect("~/Account/Login.aspx", false);
+        }
 
-            Response.Redirect("~/Account/Login.aspx");
+        private static bool HasStrongPassword(string password)
+        {
+            bool upper = false, lower = false, number = false, special = false;
+            foreach (char character in password)
+            {
+                if (char.IsUpper(character)) upper = true;
+                if (char.IsLower(character)) lower = true;
+                if (char.IsDigit(character)) number = true;
+                if (!char.IsLetterOrDigit(character)) special = true;
+            }
+            return password.Length >= 8 && upper && lower && number && special;
         }
     }
 }

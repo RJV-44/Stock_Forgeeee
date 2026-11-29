@@ -1,5 +1,6 @@
 using System;
 using System.Web.UI;
+using Stock_Forgeeee.DataAccess;
 
 namespace Stock_Forgeeee.Account
 {
@@ -28,6 +29,7 @@ namespace Stock_Forgeeee.Account
             string email = txtEmail != null ? txtEmail.Text.Trim() : string.Empty;
             string password = txtPassword != null ? txtPassword.Text : string.Empty;
             string confirmPassword = txtConfirmPassword != null ? txtConfirmPassword.Text : string.Empty;
+            string phone = txtPhone != null ? txtPhone.Text.Trim() : string.Empty;
 
             // Controller-level server-side validation
             if (string.IsNullOrWhiteSpace(storeName))
@@ -70,6 +72,14 @@ namespace Stock_Forgeeee.Account
                 return;
             }
 
+            if (!HasStrongPassword(password))
+            {
+                pnlAlert.Visible = true;
+                pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
+                lblAlertMessage.Text = "Password must contain uppercase, lowercase, a number, and a special character.";
+                return;
+            }
+
             if (password != confirmPassword)
             {
                 pnlAlert.Visible = true;
@@ -85,14 +95,50 @@ namespace Stock_Forgeeee.Account
                 lblAlertMessage.Text = "You must agree to the Terms of Service to register.";
                 return;
             }
+            if (string.IsNullOrWhiteSpace(phone) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(phone, @"^\+?[0-9\s\-\(\)]{8,25}$"))
+            {
+                pnlAlert.Visible = true;
+                pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
+                lblAlertMessage.Text = "Please enter a valid phone number.";
+                return;
+            }
 
-            Session["UserEmail"] = email;
-            Session["UserName"] = fullName;
-            Session["StoreName"] = storeName;
-            Session["UserRole"] = "Store Admin";
-            Session["IsAuthenticated"] = true;
+            if (ddlStoreCategory == null || string.IsNullOrWhiteSpace(ddlStoreCategory.SelectedValue))
+            {
+                pnlAlert.Visible = true;
+                pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
+                lblAlertMessage.Text = "Please select a store category.";
+                return;
+            }
 
-            Response.Redirect("~/Dashboard.aspx");
+            string error = new AccountService().Register(
+                storeName, fullName, email, phone, ddlStoreCategory.SelectedValue, password);
+            if (!string.IsNullOrEmpty(error))
+            {
+                pnlAlert.Visible = true;
+                pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
+                lblAlertMessage.Text = error;
+                return;
+            }
+
+            pnlAlert.Visible = true;
+            pnlAlert.CssClass = "auth-alert-box auth-alert-success";
+            lblAlertMessage.Text = "Registration completed successfully. You can now sign in.";
+            Response.Redirect("~/Account/Login.aspx", false);
+        }
+
+        private static bool HasStrongPassword(string password)
+        {
+            bool upper = false, lower = false, number = false, special = false;
+            foreach (char character in password)
+            {
+                if (char.IsUpper(character)) upper = true;
+                if (char.IsLower(character)) lower = true;
+                if (char.IsDigit(character)) number = true;
+                if (!char.IsLetterOrDigit(character)) special = true;
+            }
+            return password.Length >= 8 && upper && lower && number && special;
         }
     }
 }

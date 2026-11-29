@@ -57,18 +57,18 @@ The following items describe the work still needed for a complete project.
 - [x] Save authorized users to `dbo.Users`.
 - [x] Assign the default role during registration.
 - [x] Verify that registration emails are unique.
-- [ ] Validate store name, owner name, phone, email, password, category, and terms acceptance.
+- [x] Validate store name, owner name, phone, email, password, category, and terms acceptance.
 - [x] Hash passwords before registration and reset operations.
-- [ ] Generate a cryptographically secure password-reset token.
-- [ ] Store only the token hash and expiration in `dbo.PasswordResetTokens`.
-- [ ] Expire and invalidate password-reset tokens after use.
-- [ ] Prevent reset requests for invalid or inactive accounts from leaking account status.
-- [ ] Configure email delivery for password-reset links.
-- [ ] Add a working reset-link URL for deployed environments.
+- [x] Generate a cryptographically secure password-reset token.
+- [x] Store only the token hash and expiration in `dbo.PasswordResetTokens`.
+- [x] Expire and invalidate password-reset tokens after use.
+- [x] Prevent reset requests for invalid or inactive accounts from leaking account status.
+- [x] Configure email delivery for password-reset links.
+- [x] Add a working reset-link URL for deployed environments.
 - [x] Connect profile loading to the authenticated database user.
 - [x] Save profile name, phone, and other allowed fields.
-- [ ] Add a password-change workflow with the current-password check.
-- [ ] Upload and validate profile images if the feature is retained.
+- [x] Add a password-change workflow with the current-password check.
+- [x] Upload and validate profile images if the feature is retained.
 
 **Recommended acceptance criteria**
 

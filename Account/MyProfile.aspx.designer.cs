@@ -19,5 +19,6 @@ namespace Stock_Forgeeee.Account
         protected global::System.Web.UI.WebControls.TextBox txtNewPassword;
         protected global::System.Web.UI.WebControls.TextBox txtConfirmPassword;
         protected global::System.Web.UI.WebControls.Button btnUpdatePassword;
+        protected global::System.Web.UI.WebControls.FileUpload fuProfileImage;
     }
 }

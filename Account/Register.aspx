@@ -378,7 +378,22 @@
                         <asp:RequiredFieldValidator ID="rfvEmail" runat="server" ControlToValidate="txtEmail"
                             ErrorMessage="Email is required" EnableClientScript="false" CssClass="val-error" Display="Dynamic"></asp:RequiredFieldValidator>
                     </div>
+                    <!-- Phone -->
+                    <div class="input-group">
+                        <label class="input-label" for="txtPhone">Phone Number</label>
+                        <div class="input-wrapper">
+                            <i class="bi bi-telephone lead-icon"></i>
+                            <asp:TextBox ID="txtPhone" runat="server" CssClass="custom-input" placeholder="e.g. 9876543210"></asp:TextBox>
+                        </div>
+                        <asp:RequiredFieldValidator ID="rfvPhone" runat="server" ControlToValidate="txtPhone"
+                            ErrorMessage="Phone is required" EnableClientScript="false" CssClass="val-error" Display="Dynamic"></asp:RequiredFieldValidator>
+                        <asp:RegularExpressionValidator ID="revPhone" runat="server" ControlToValidate="txtPhone"
+                            ValidationExpression="^\+?[0-9\s\-\(\)]{8,25}$" ErrorMessage="Enter a valid phone number"
+                            EnableClientScript="false" CssClass="val-error" Display="Dynamic"></asp:RegularExpressionValidator>
+                    </div>
+                </div>
 
+                <div class="form-grid-2">
                     <!-- Business Category -->
                     <div class="input-group">
                         <label class="input-label" for="ddlStoreCategory">Store Category</label>

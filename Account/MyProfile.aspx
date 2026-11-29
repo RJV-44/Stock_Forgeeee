@@ -35,9 +35,9 @@
                     <div class="user-avatar-circle" style="width: 84px; height: 84px; font-size: 30px; font-weight: 700; background: #2BB673;">
                         KD
                     </div>
-                    <button type="button" style="position: absolute; bottom: 0; right: 0; width: 26px; height: 26px; background: #ffffff; border: 1px solid #D1D5DB; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #4B5563; cursor: pointer;" title="Change Photo">
-                        <i class="bi bi-camera"></i>
-                    </button>
+                    <asp:FileUpload ID="fuProfileImage" runat="server"
+                        accept=".jpg,.jpeg,.png"
+                        style="position: absolute; bottom: 0; right: -70px; width: 160px; font-size: 11px;" />
                 </div>
 
                 <div style="font-size: 16px; font-weight: 700; color: #111827;">Khush Dobariya</div>
@@ -135,17 +135,24 @@
                     <i class="bi bi-shield-lock"></i> Security
                 </div>
 
-                <div style="background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 8px; padding: 18px 20px; display: flex; justify-content: space-between; align-items: center;">
-                    <div style="display: flex; align-items: center; gap: 14px;">
-                        <div style="width: 40px; height: 40px; background: #E5E7EB; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #4B5563;">
-                            <i class="bi bi-key"></i>
+                <div style="background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 8px; padding: 18px 20px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+                        <div>
+                            <label class="sf-form-label">Current Password</label>
+                            <asp:TextBox ID="txtCurrentPassword" runat="server" TextMode="Password" CssClass="sf-input"></asp:TextBox>
                         </div>
                         <div>
-                            <div style="font-size: 14px; font-weight: 700; color: #111827;">Password</div>
-                            <div style="font-size: 12.5px; color: #6B7280; margin-top: 2px;">Last changed 30 days ago</div>
+                            <label class="sf-form-label">New Password</label>
+                            <asp:TextBox ID="txtNewPassword" runat="server" TextMode="Password" CssClass="sf-input"></asp:TextBox>
+                        </div>
+                        <div>
+                            <label class="sf-form-label">Confirm Password</label>
+                            <asp:TextBox ID="txtConfirmPassword" runat="server" TextMode="Password" CssClass="sf-input"></asp:TextBox>
                         </div>
                     </div>
-                    <button type="button" class="btn-outline-action">Change Password</button>
+                    <asp:Button ID="btnUpdatePassword" runat="server" Text="Change Password"
+                        CssClass="btn-outline-action" OnClick="btnUpdatePassword_Click"
+                        style="margin-top: 14px;" />
                 </div>
             </div>
         </div>

@@ -170,6 +170,7 @@ CREATE TABLE dbo.StoreRegistrations
     OwnerName          NVARCHAR(100)     NOT NULL,
     Email              NVARCHAR(100)     NOT NULL,
     Phone              NVARCHAR(25)      NULL,
+    Category           NVARCHAR(50)      NULL,
     RegistrationStatus NVARCHAR(30)      NOT NULL CONSTRAINT DF_StoreRegistrations_Status DEFAULT ('Approved'),
     TermsAccepted      BIT               NOT NULL CONSTRAINT DF_StoreRegistrations_Terms DEFAULT (1),
     RegisteredAt       DATETIME2         NOT NULL CONSTRAINT DF_StoreRegistrations_RegisteredAt DEFAULT (GETDATE())
