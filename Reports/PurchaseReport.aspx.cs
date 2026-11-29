@@ -10,6 +10,18 @@ namespace Stock_Forgeeee.Reports
 {
     public partial class PurchaseReport : Page
     {
+        protected Panel pnlAlert;
+        protected Label lblAlertMessage;
+        protected DropDownList ddlSupplier;
+        protected DropDownList ddlProduct;
+        protected DropDownList ddlStatus;
+        protected TextBox txtDateFrom;
+        protected TextBox txtDateTo;
+        protected Button btnExportCsv;
+        protected Button btnClear;
+        protected Button btnApply;
+        protected Repeater rptPurchaseRows;
+        protected Panel pnlNoData;
         protected PurchaseReportResult ReportData { get; private set; } = new PurchaseReportResult();
         protected string CurrencySymbol { get; private set; } = "₹";
 

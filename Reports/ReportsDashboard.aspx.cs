@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Web.UI;
+using System.Web.UI.WebControls;
 using Stock_Forgeeee.DataAccess;
 using Stock_Forgeeee.Models;
 
@@ -8,6 +9,9 @@ namespace Stock_Forgeeee.Reports
 {
     public partial class ReportsDashboard : Page
     {
+        protected DropDownList ddlPeriod;
+        protected Panel pnlAlert;
+        protected Label lblAlertMessage;
         protected string CurrencySymbol { get; private set; } = "₹";
         protected decimal PeriodSalesTotal { get; private set; }
         protected decimal PeriodPurchasesTotal { get; private set; }

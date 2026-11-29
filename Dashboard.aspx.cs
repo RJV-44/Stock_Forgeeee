@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Web.UI;
+using System.Web.UI.WebControls;
 using Stock_Forgeeee.DataAccess;
 using Stock_Forgeeee.Models;
 
@@ -9,6 +10,12 @@ namespace Stock_Forgeeee
 {
     public partial class Dashboard : Page
     {
+        protected Panel pnlDashboardAlert;
+        protected Label lblDashboardAlert;
+        protected Repeater rptLowStock;
+        protected Panel pnlNoLowStock;
+        protected Repeater rptRecentActivity;
+        protected Panel pnlNoActivity;
         protected DashboardSummary Summary { get; private set; } = new DashboardSummary();
         protected string CurrencySymbol { get; private set; } = "₹";
         protected string UserGreeting { get; private set; } = "Welcome";

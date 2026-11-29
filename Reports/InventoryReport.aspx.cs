@@ -10,6 +10,18 @@ namespace Stock_Forgeeee.Reports
 {
     public partial class InventoryReport : Page
     {
+        protected Panel pnlAlert;
+        protected Label lblAlertMessage;
+        protected DropDownList ddlCategory;
+        protected DropDownList ddlSupplier;
+        protected DropDownList ddlStatus;
+        protected TextBox txtDateFrom;
+        protected TextBox txtDateTo;
+        protected Button btnExportCsv;
+        protected Button btnClear;
+        protected Button btnApply;
+        protected Repeater rptInventoryRows;
+        protected Panel pnlNoData;
         protected InventoryReportResult ReportData { get; private set; } = new InventoryReportResult();
         protected string CurrencySymbol { get; private set; } = "₹";
 

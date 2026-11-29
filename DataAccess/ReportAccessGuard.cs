@@ -1,4 +1,5 @@
 using System;
+using System.Web;
 using System.Web.SessionState;
 using System.Web.UI;
 
@@ -76,8 +77,8 @@ namespace Stock_Forgeeee.DataAccess
             if (HasReportsAccess(page.Session)) return true;
 
             page.Response.Redirect("~/Dashboard.aspx?denied=1", false);
-            if (page.Context != null && page.Context.ApplicationInstance != null)
-                page.Context.ApplicationInstance.CompleteRequest();
+            if (HttpContext.Current != null && HttpContext.Current.ApplicationInstance != null)
+                HttpContext.Current.ApplicationInstance.CompleteRequest();
             return false;
         }
     }

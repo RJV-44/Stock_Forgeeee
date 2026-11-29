@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Web.UI;
+using System.Web.UI.WebControls;
 using Stock_Forgeeee.DataAccess;
 using Stock_Forgeeee.Models;
 
@@ -8,6 +9,8 @@ namespace Stock_Forgeeee.Controls
 {
     public partial class NotificationPanel : UserControl
     {
+        protected Repeater rptNotifications;
+        protected Panel pnlEmptyNotifications;
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
