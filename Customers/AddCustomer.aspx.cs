@@ -1,6 +1,8 @@
 using System;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+using Stock_Forgeeee.DataAccess;
+using Stock_Forgeeee.Models;
 
 namespace Stock_Forgeeee.Customers
 {
@@ -31,19 +33,19 @@ namespace Stock_Forgeeee.Customers
         {
             if (!Page.IsValid)
             {
-                ShowAlert("Please fix the validation errors before saving the customer profile.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Please fix the validation errors before saving the customer profile.");
                 return;
             }
 
             if (txtCustomerName != null && string.IsNullOrWhiteSpace(txtCustomerName.Text))
             {
-                ShowAlert("Customer Name is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Customer Name is required.");
                 return;
             }
 
             if (txtPhone != null && string.IsNullOrWhiteSpace(txtPhone.Text))
             {
-                ShowAlert("Phone number is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Phone number is required.");
                 return;
             }
 
@@ -52,20 +54,35 @@ namespace Stock_Forgeeee.Customers
                 string email = txtEmail.Text.Trim();
                 if (!email.Contains("@") || !email.Contains("."))
                 {
-                    ShowAlert("Please provide a valid email format.");
+                    WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Please provide a valid email format.");
                     return;
                 }
             }
 
-            Response.Redirect("CustomerList.aspx");
-        }
-
-        private void ShowAlert(string message)
-        {
-            if (pnlAlert != null && lblAlertMessage != null)
+            try
             {
-                pnlAlert.Visible = true;
-                lblAlertMessage.Text = message;
+                var customer = new Customer
+                {
+                    CustomerName = txtCustomerName.Text.Trim(),
+                    CustomerType = ddlCustomerType != null ? ddlCustomerType.SelectedValue : "Retail",
+                    ContactPhone = txtPhone.Text.Trim(),
+                    Email = txtEmail != null ? txtEmail.Text.Trim() : null,
+                    Address = txtAddress != null ? txtAddress.Text.Trim() : null,
+                    City = txtCity != null ? txtCity.Text.Trim() : null,
+                    State = ddlState != null ? ddlState.SelectedValue : null,
+                    PostalCode = txtPinCode != null ? txtPinCode.Text.Trim() : null,
+                    Country = "India",
+                    Notes = txtNotes != null ? txtNotes.Text.Trim() : null,
+                    IsActive = true
+                };
+
+                new CustomerRepository().Add(customer);
+                Response.Redirect("CustomerList.aspx", false);
+                Context.ApplicationInstance.CompleteRequest();
+            }
+            catch (DataAccessException ex)
+            {
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, ex.UserMessage);
             }
         }
     }

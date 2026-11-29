@@ -2,7 +2,6 @@ using System;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
-using System.IO;
 using System.Net;
 using System.Net.Mail;
 using System.Security.Cryptography;
@@ -12,14 +11,16 @@ namespace Stock_Forgeeee.DataAccess
 {
     public sealed class AccountService
     {
-        private readonly string _connectionString;
+        private readonly DatabaseService _db;
 
         public AccountService()
+            : this(new DatabaseService())
         {
-            ConnectionStringSettings settings = ConfigurationManager.ConnectionStrings["StockForgeDb"];
-            if (settings == null || string.IsNullOrWhiteSpace(settings.ConnectionString))
-                throw new InvalidOperationException("The StockForgeDb connection string is missing.");
-            _connectionString = settings.ConnectionString;
+        }
+
+        public AccountService(DatabaseService db)
+        {
+            _db = db ?? throw new ArgumentNullException("db");
         }
 
         public string Register(string storeName, string ownerName, string email, string phone,
@@ -29,73 +30,61 @@ namespace Stock_Forgeeee.DataAccess
                 phone.Length > 25 || category.Length > 50)
                 throw new ArgumentException("One or more registration fields are too long.");
 
-            using (var connection = new SqlConnection(_connectionString))
+            try
             {
-                connection.Open();
-                using (SqlTransaction transaction = connection.BeginTransaction())
+                return _db.ExecuteInTransaction((connection, transaction) =>
                 {
-                    try
-                    {
-                        int roleId;
-                        using (var roleCommand = new SqlCommand(
-                            @"SELECT TOP (1) RoleId FROM dbo.Roles
-                              WHERE RoleName IN (N'Store Manager', N'Manager')
-                              ORDER BY CASE WHEN RoleName = N'Store Manager' THEN 0 ELSE 1 END;",
-                            connection, transaction))
+                    object roleObj = _db.ExecuteScalar(
+                        @"SELECT TOP (1) RoleId FROM dbo.Roles
+                          WHERE RoleName IN (N'Store Manager', N'Manager')
+                          ORDER BY CASE WHEN RoleName = N'Store Manager' THEN 0 ELSE 1 END;",
+                        existingConnection: connection,
+                        existingTransaction: transaction,
+                        operationName: "AccountService.Register.LookupRole");
+                    int roleId = (roleObj == null || roleObj == DBNull.Value) ? 2 : Convert.ToInt32(roleObj);
+
+                    object inserted = _db.ExecuteScalar(
+                        @"INSERT INTO dbo.Users
+                          (FullName, Email, PasswordHash, RoleId, Phone, IsActive)
+                          OUTPUT INSERTED.UserId
+                          VALUES (@FullName, @Email, @PasswordHash, @RoleId, @Phone, 1);",
+                        cmd =>
                         {
-                            object result = roleCommand.ExecuteScalar();
-                            if (result == null || result == DBNull.Value)
-                                roleId = 2;
-                            else
-                                roleId = Convert.ToInt32(result);
-                        }
+                            cmd.Parameters.Add("@FullName", SqlDbType.NVarChar, 100).Value = ownerName;
+                            cmd.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email.ToLowerInvariant();
+                            cmd.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 255).Value = AuthService.HashPassword(password);
+                            cmd.Parameters.Add("@RoleId", SqlDbType.Int).Value = roleId;
+                            cmd.AddNullableStringParameter("@Phone", 25, phone);
+                        },
+                        connection,
+                        transaction,
+                        "AccountService.Register.InsertUser");
 
-                        using (var userCommand = new SqlCommand(
-                            @"INSERT INTO dbo.Users
-                              (FullName, Email, PasswordHash, RoleId, Phone, IsActive)
-                              OUTPUT INSERTED.UserId
-                              VALUES (@FullName, @Email, @PasswordHash, @RoleId, @Phone, 1);",
-                            connection, transaction))
+                    if (inserted == null)
+                        throw new InvalidOperationException("Registration did not create a user.");
+
+                    _db.ExecuteNonQuery(
+                        @"INSERT INTO dbo.StoreRegistrations
+                          (StoreName, OwnerName, Email, Phone, Category, RegistrationStatus, TermsAccepted)
+                          VALUES (@StoreName, @OwnerName, @Email, @Phone, @Category, N'Approved', 1);",
+                        cmd =>
                         {
-                            userCommand.Parameters.Add("@FullName", SqlDbType.NVarChar, 100).Value = ownerName;
-                            userCommand.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email.ToLowerInvariant();
-                            userCommand.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 255).Value =
-                                AuthService.HashPassword(password);
-                            userCommand.Parameters.Add("@RoleId", SqlDbType.Int).Value = roleId;
-                            userCommand.Parameters.Add("@Phone", SqlDbType.NVarChar, 25).Value =
-                                string.IsNullOrWhiteSpace(phone) ? (object)DBNull.Value : phone;
+                            cmd.Parameters.Add("@StoreName", SqlDbType.NVarChar, 150).Value = storeName;
+                            cmd.Parameters.Add("@OwnerName", SqlDbType.NVarChar, 100).Value = ownerName;
+                            cmd.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email.ToLowerInvariant();
+                            cmd.AddNullableStringParameter("@Phone", 25, phone);
+                            cmd.Parameters.Add("@Category", SqlDbType.NVarChar, 50).Value = category;
+                        },
+                        connection,
+                        transaction,
+                        "AccountService.Register.InsertStore");
 
-                            object inserted = userCommand.ExecuteScalar();
-                            if (inserted == null)
-                                throw new InvalidOperationException("Registration did not create a user.");
-                        }
-
-                        using (var registrationCommand = new SqlCommand(
-                            @"INSERT INTO dbo.StoreRegistrations
-                              (StoreName, OwnerName, Email, Phone, Category, RegistrationStatus, TermsAccepted)
-                              VALUES (@StoreName, @OwnerName, @Email, @Phone, @Category, N'Approved', 1);",
-                            connection, transaction))
-                        {
-                            registrationCommand.Parameters.Add("@StoreName", SqlDbType.NVarChar, 150).Value = storeName;
-                            registrationCommand.Parameters.Add("@OwnerName", SqlDbType.NVarChar, 100).Value = ownerName;
-                            registrationCommand.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email.ToLowerInvariant();
-                            registrationCommand.Parameters.Add("@Phone", SqlDbType.NVarChar, 25).Value =
-                                string.IsNullOrWhiteSpace(phone) ? (object)DBNull.Value : phone;
-                            registrationCommand.Parameters.Add("@Category", SqlDbType.NVarChar, 50).Value = category;
-                            registrationCommand.ExecuteNonQuery();
-                        }
-
-                        transaction.Commit();
-                        return null;
-                    }
-                    catch (SqlException ex)
-                    {
-                        transaction.Rollback();
-                        if (ex.Number == 2601 || ex.Number == 2627)
-                            return "An account with this email already exists.";
-                        return "Registration could not be completed due to a database error.";
-                    }
-                }
+                    return (string)null;
+                }, "AccountService.Register");
+            }
+            catch (DataAccessException ex)
+            {
+                return ex.UserMessage;
             }
         }
 
@@ -103,20 +92,20 @@ namespace Stock_Forgeeee.DataAccess
         {
             int userId = 0;
             string userEmail = null;
-            using (var connection = new SqlConnection(_connectionString))
+
+            using (SqlConnection connection = _db.OpenConnection())
             using (var command = new SqlCommand(
                 @"SELECT TOP (1) UserId, Email FROM dbo.Users
                   WHERE LOWER(Email) = LOWER(@Email) AND IsActive = 1;",
                 connection))
             {
                 command.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email;
-                connection.Open();
                 using (SqlDataReader reader = command.ExecuteReader(CommandBehavior.SingleRow))
                 {
                     if (reader.Read())
                     {
-                        userId = reader.GetInt32(0);
-                        userEmail = reader.GetString(1);
+                        userId = reader.GetInt32Value("UserId");
+                        userEmail = reader.GetStringValue("Email");
                     }
                 }
             }
@@ -130,37 +119,33 @@ namespace Stock_Forgeeee.DataAccess
             string token = ToUrlSafeBase64(randomBytes);
             string tokenHash = ComputeSha256(token);
 
-            using (var connection = new SqlConnection(_connectionString))
+            _db.ExecuteInTransaction((connection, transaction) =>
             {
-                connection.Open();
-                using (SqlTransaction transaction = connection.BeginTransaction())
-                {
-                    using (var invalidate = new SqlCommand(
-                        @"UPDATE dbo.PasswordResetTokens SET IsUsed = 1
-                          WHERE UserId = @UserId AND IsUsed = 0;",
-                        connection, transaction))
-                    {
-                        invalidate.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-                        invalidate.ExecuteNonQuery();
-                    }
+                _db.ExecuteNonQuery(
+                    @"UPDATE dbo.PasswordResetTokens SET IsUsed = 1
+                      WHERE UserId = @UserId AND IsUsed = 0;",
+                    cmd => cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = userId,
+                    connection,
+                    transaction,
+                    "AccountService.CreatePasswordReset.InvalidateOld");
 
-                    using (var insert = new SqlCommand(
-                        @"INSERT INTO dbo.PasswordResetTokens
-                          (UserId, ResetToken, ExpiresAt, IsUsed)
-                          VALUES (@UserId, @ResetToken, @ExpiresAt, 0);",
-                        connection, transaction))
+                _db.ExecuteNonQuery(
+                    @"INSERT INTO dbo.PasswordResetTokens
+                      (UserId, ResetToken, ExpiresAt, IsUsed)
+                      VALUES (@UserId, @ResetToken, @ExpiresAt, 0);",
+                    cmd =>
                     {
-                        insert.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-                        insert.Parameters.Add("@ResetToken", SqlDbType.NVarChar, 128).Value = tokenHash;
-                        insert.Parameters.Add("@ExpiresAt", SqlDbType.DateTime2).Value =
+                        cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+                        cmd.Parameters.Add("@ResetToken", SqlDbType.NVarChar, 128).Value = tokenHash;
+                        cmd.Parameters.Add("@ExpiresAt", SqlDbType.DateTime2).Value =
                             DateTime.UtcNow.AddMinutes(ReadResetLifetimeMinutes());
-                        insert.ExecuteNonQuery();
-                    }
-                    transaction.Commit();
-                }
-            }
+                    },
+                    connection,
+                    transaction,
+                    "AccountService.CreatePasswordReset.InsertToken");
+            }, "AccountService.CreatePasswordReset");
 
-            UriBuilder builder = new UriBuilder(resetBaseUri);
+            var builder = new UriBuilder(resetBaseUri);
             builder.Path = resetBaseUri.AbsolutePath.EndsWith("/Account/ResetPassword.aspx",
                 StringComparison.OrdinalIgnoreCase)
                 ? resetBaseUri.AbsolutePath
@@ -177,53 +162,46 @@ namespace Stock_Forgeeee.DataAccess
                 return false;
 
             string tokenHash = ComputeSha256(token);
-            using (var connection = new SqlConnection(_connectionString))
+
+            return _db.ExecuteInTransaction((connection, transaction) =>
             {
-                connection.Open();
-                using (SqlTransaction transaction = connection.BeginTransaction())
-                {
-                    int userId = 0;
-                    using (var lookup = new SqlCommand(
-                        @"SELECT TOP (1) UserId FROM dbo.PasswordResetTokens
-                          WHERE ResetToken = @ResetToken
-                            AND IsUsed = 0
-                            AND ExpiresAt > GETUTCDATE();",
-                        connection, transaction))
-                    {
-                        lookup.Parameters.Add("@ResetToken", SqlDbType.NVarChar, 128).Value = tokenHash;
-                        object result = lookup.ExecuteScalar();
-                        if (result == null)
-                        {
-                            transaction.Rollback();
-                            return false;
-                        }
-                        userId = Convert.ToInt32(result);
-                    }
+                object result = _db.ExecuteScalar(
+                    @"SELECT TOP (1) UserId FROM dbo.PasswordResetTokens
+                      WHERE ResetToken = @ResetToken
+                        AND IsUsed = 0
+                        AND ExpiresAt > GETUTCDATE();",
+                    cmd => cmd.Parameters.Add("@ResetToken", SqlDbType.NVarChar, 128).Value = tokenHash,
+                    connection,
+                    transaction,
+                    "AccountService.ResetPassword.LookupToken");
 
-                    using (var passwordCommand = new SqlCommand(
-                        @"UPDATE dbo.Users SET PasswordHash = @PasswordHash, UpdatedAt = GETDATE()
-                          WHERE UserId = @UserId;",
-                        connection, transaction))
-                    {
-                        passwordCommand.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 255).Value =
-                            AuthService.HashPassword(newPassword);
-                        passwordCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-                        passwordCommand.ExecuteNonQuery();
-                    }
+                if (result == null || result == DBNull.Value)
+                    return false;
 
-                    using (var invalidate = new SqlCommand(
-                        @"UPDATE dbo.PasswordResetTokens SET IsUsed = 1
-                          WHERE ResetToken = @ResetToken;",
-                        connection, transaction))
-                    {
-                        invalidate.Parameters.Add("@ResetToken", SqlDbType.NVarChar, 128).Value = tokenHash;
-                        invalidate.ExecuteNonQuery();
-                    }
+                int userId = Convert.ToInt32(result);
 
-                    transaction.Commit();
-                    return true;
-                }
-            }
+                _db.ExecuteNonQuery(
+                    @"UPDATE dbo.Users SET PasswordHash = @PasswordHash, UpdatedAt = GETDATE()
+                      WHERE UserId = @UserId;",
+                    cmd =>
+                    {
+                        cmd.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 255).Value = AuthService.HashPassword(newPassword);
+                        cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+                    },
+                    connection,
+                    transaction,
+                    "AccountService.ResetPassword.UpdatePassword");
+
+                _db.ExecuteNonQuery(
+                    @"UPDATE dbo.PasswordResetTokens SET IsUsed = 1
+                      WHERE ResetToken = @ResetToken;",
+                    cmd => cmd.Parameters.Add("@ResetToken", SqlDbType.NVarChar, 128).Value = tokenHash,
+                    connection,
+                    transaction,
+                    "AccountService.ResetPassword.InvalidateToken");
+
+                return true;
+            }, "AccountService.ResetPassword");
         }
 
         public bool GetProfile(int userId, out string fullName, out string email, out string phone,
@@ -235,7 +213,7 @@ namespace Stock_Forgeeee.DataAccess
             lastLoginAt = null;
             createdAt = DateTime.MinValue;
 
-            using (var connection = new SqlConnection(_connectionString))
+            using (SqlConnection connection = _db.OpenConnection())
             using (var command = new SqlCommand(
                 @"SELECT u.FullName, u.Email, u.Phone, u.ProfilePic, u.IsActive,
                          u.LastLoginAt, u.CreatedAt, r.RoleName
@@ -244,20 +222,19 @@ namespace Stock_Forgeeee.DataAccess
                 connection))
             {
                 command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-                connection.Open();
                 using (SqlDataReader reader = command.ExecuteReader(CommandBehavior.SingleRow))
                 {
                     if (!reader.Read())
                         return false;
 
-                    fullName = reader.GetString(0);
-                    email = reader.GetString(1);
-                    phone = reader.IsDBNull(2) ? string.Empty : reader.GetString(2);
-                    profilePic = reader.IsDBNull(3) ? null : reader.GetString(3);
-                    isActive = reader.GetBoolean(4);
-                    lastLoginAt = reader.IsDBNull(5) ? (DateTime?)null : reader.GetDateTime(5);
-                    createdAt = reader.GetDateTime(6);
-                    roleName = reader.GetString(7);
+                    fullName = reader.GetStringValue("FullName");
+                    email = reader.GetStringValue("Email");
+                    phone = reader.GetStringValue("Phone") ?? string.Empty;
+                    profilePic = reader.GetStringValue("ProfilePic");
+                    isActive = reader.GetBooleanValue("IsActive");
+                    lastLoginAt = reader.GetNullableDateTime("LastLoginAt");
+                    createdAt = reader.GetDateTimeValue("CreatedAt");
+                    roleName = reader.GetStringValue("RoleName");
                     return true;
                 }
             }
@@ -265,57 +242,43 @@ namespace Stock_Forgeeee.DataAccess
 
         public bool UpdateProfile(int userId, string fullName, string phone, string profilePic)
         {
-            using (var connection = new SqlConnection(_connectionString))
-            using (var command = new SqlCommand(
+            return _db.ExecuteNonQuery(
                 @"UPDATE dbo.Users
                   SET FullName = @FullName,
                       Phone = @Phone,
-                      ProfilePic = @ProfilePic,
+                      ProfilePic = COALESCE(@ProfilePic, ProfilePic),
                       UpdatedAt = GETDATE()
                   WHERE UserId = @UserId;",
-                connection))
-            {
-                command.Parameters.Add("@FullName", SqlDbType.NVarChar, 100).Value = fullName;
-                command.Parameters.Add("@Phone", SqlDbType.NVarChar, 25).Value =
-                    string.IsNullOrWhiteSpace(phone) ? (object)DBNull.Value : phone;
-                command.Parameters.Add("@ProfilePic", SqlDbType.NVarChar, 255).Value =
-                    string.IsNullOrWhiteSpace(profilePic) ? (object)DBNull.Value : profilePic;
-                command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-                connection.Open();
-                return command.ExecuteNonQuery() > 0;
-            }
+                cmd =>
+                {
+                    cmd.Parameters.Add("@FullName", SqlDbType.NVarChar, 100).Value = fullName;
+                    cmd.AddNullableStringParameter("@Phone", 25, phone);
+                    cmd.AddNullableStringParameter("@ProfilePic", 255, profilePic);
+                    cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+                },
+                operationName: "AccountService.UpdateProfile") > 0;
         }
 
         public bool ChangePassword(int userId, string currentPassword, string newPassword)
         {
-            string currentHash = null;
-            using (var connection = new SqlConnection(_connectionString))
-            using (var command = new SqlCommand(
+            object result = _db.ExecuteScalar(
                 @"SELECT PasswordHash FROM dbo.Users WHERE UserId = @UserId;",
-                connection))
-            {
-                command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-                connection.Open();
-                object result = command.ExecuteScalar();
-                if (result != null)
-                    currentHash = result.ToString();
-            }
+                cmd => cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = userId,
+                operationName: "AccountService.ChangePassword.Lookup");
 
+            string currentHash = result == null ? null : result.ToString();
             if (!AuthService.VerifyPassword(currentPassword, currentHash))
                 return false;
 
-            using (var connection = new SqlConnection(_connectionString))
-            using (var command = new SqlCommand(
+            return _db.ExecuteNonQuery(
                 @"UPDATE dbo.Users SET PasswordHash = @PasswordHash, UpdatedAt = GETDATE()
                   WHERE UserId = @UserId;",
-                connection))
-            {
-                command.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 255).Value =
-                    AuthService.HashPassword(newPassword);
-                command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-                connection.Open();
-                return command.ExecuteNonQuery() > 0;
-            }
+                cmd =>
+                {
+                    cmd.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 255).Value = AuthService.HashPassword(newPassword);
+                    cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+                },
+                operationName: "AccountService.ChangePassword.Update") > 0;
         }
 
         private void SendResetEmail(string email, string resetUrl)

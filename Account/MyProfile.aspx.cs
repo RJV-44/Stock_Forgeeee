@@ -23,18 +23,25 @@ namespace Stock_Forgeeee.Account
             if (Session["UserId"] == null || !int.TryParse(Session["UserId"].ToString(), out userId))
                 return;
 
-            string fullName, email, phone, profilePic, roleName;
-            bool isActive;
-            DateTime? lastLoginAt;
-            DateTime createdAt;
-            if (!new AccountService().GetProfile(userId, out fullName, out email, out phone,
-                out profilePic, out roleName, out isActive, out lastLoginAt, out createdAt))
-                return;
+            try
+            {
+                string fullName, email, phone, profilePic, roleName;
+                bool isActive;
+                DateTime? lastLoginAt;
+                DateTime createdAt;
+                if (!new AccountService().GetProfile(userId, out fullName, out email, out phone,
+                    out profilePic, out roleName, out isActive, out lastLoginAt, out createdAt))
+                    return;
 
-            txtFullName.Text = fullName;
-            txtEmail.Text = email;
-            txtPhone.Text = phone;
-            if (txtRole != null) txtRole.Text = roleName;
+                txtFullName.Text = fullName;
+                txtEmail.Text = email;
+                txtPhone.Text = phone;
+                if (txtRole != null) txtRole.Text = roleName;
+            }
+            catch (DataAccessException ex)
+            {
+                ShowAlert(ex.UserMessage);
+            }
         }
 
         protected void btnSaveProfile_Click(object sender, EventArgs e)
@@ -87,19 +94,21 @@ namespace Stock_Forgeeee.Account
                 profilePic = "~/App_Data/ProfileImages/" + fileName;
             }
 
-            if (!new AccountService().UpdateProfile(
-                userId, txtFullName.Text.Trim(), txtPhone.Text.Trim(), profilePic))
+            try
             {
-                ShowAlert("Profile details could not be updated.");
-                return;
-            }
+                if (!new AccountService().UpdateProfile(
+                    userId, txtFullName.Text.Trim(), txtPhone.Text.Trim(), profilePic))
+                {
+                    ShowAlert("Profile details could not be updated.");
+                    return;
+                }
 
-            Session["UserName"] = txtFullName.Text.Trim();
-            if (pnlAlert != null && lblAlertMessage != null)
+                Session["UserName"] = txtFullName.Text.Trim();
+                ShowSuccess("Profile details updated successfully!");
+            }
+            catch (DataAccessException ex)
             {
-                pnlAlert.Visible = true;
-                pnlAlert.CssClass = "val-alert val-alert-success";
-                lblAlertMessage.Text = "Profile details updated successfully!";
+                ShowAlert(ex.UserMessage);
             }
         }
 
@@ -125,15 +134,22 @@ namespace Stock_Forgeeee.Account
                 return;
             }
 
-            if (!new AccountService().ChangePassword(userId,
-                txtCurrentPassword.Text, txtNewPassword.Text))
+            try
             {
-                ShowAlert("The current password is incorrect.");
-                return;
-            }
+                if (!new AccountService().ChangePassword(userId,
+                    txtCurrentPassword.Text, txtNewPassword.Text))
+                {
+                    ShowAlert("The current password is incorrect.");
+                    return;
+                }
 
-            txtCurrentPassword.Text = txtNewPassword.Text = txtConfirmPassword.Text = string.Empty;
-            ShowSuccess("Password changed successfully.");
+                txtCurrentPassword.Text = txtNewPassword.Text = txtConfirmPassword.Text = string.Empty;
+                ShowSuccess("Password changed successfully.");
+            }
+            catch (DataAccessException ex)
+            {
+                ShowAlert(ex.UserMessage);
+            }
         }
 
         private static bool HasStrongPassword(string password)

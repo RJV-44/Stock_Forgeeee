@@ -1,7 +1,8 @@
 using System;
-using System.Collections;
+using System.Collections.Generic;
 using System.Web.UI;
 using Stock_Forgeeee.DataAccess;
+using Stock_Forgeeee.Models;
 
 namespace Stock_Forgeeee.Products
 {
@@ -17,10 +18,27 @@ namespace Stock_Forgeeee.Products
 
         private void BindProducts()
         {
-            ArrayList products = new ProductRepository().GetAllArrayList();
-            rptProducts.DataSource = products;
-            rptProducts.DataBind();
-            pnlNoProducts.Visible = products.Count == 0;
+            try
+            {
+                IList<Product> products = new ProductRepository().GetAllActive();
+                if (rptProducts != null)
+                {
+                    rptProducts.DataSource = products;
+                    rptProducts.DataBind();
+                }
+                if (pnlNoProducts != null)
+                {
+                    pnlNoProducts.Visible = products.Count == 0;
+                }
+            }
+            catch (DataAccessException ex)
+            {
+                AppLogger.LogError("ProductList.BindProducts", ex);
+                if (pnlNoProducts != null)
+                {
+                    pnlNoProducts.Visible = true;
+                }
+            }
         }
     }
 }

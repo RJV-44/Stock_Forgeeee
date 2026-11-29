@@ -5,30 +5,48 @@ using Stock_Forgeeee.Models;
 
 namespace Stock_Forgeeee.DataAccess
 {
-    internal sealed class ProductSqlEntityMapper : ISqlEntityMapper<Product>
+    internal sealed class ProductSqlEntityMapper : ISoftDeleteSqlEntityMapper<Product>
     {
-        private const string SelectColumns =
-            "ProductId, SKU, ProductName, CategoryId, BrandId, Description, " +
-            "UnitPrice, CostPrice, ReorderLevel, IsActive, CreatedAt, UpdatedAt";
+        internal const string SelectJoinedBase =
+            @"SELECT p.ProductId, p.SKU, p.ProductName, p.CategoryId, p.BrandId, p.SupplierId,
+                     p.UnitOfMeasure, p.Description, p.UnitPrice, p.CostPrice, p.ReorderLevel,
+                     p.MaxStock, p.ImageUrl, p.IsActive, p.CreatedAt, p.UpdatedAt,
+                     c.CategoryName, b.BrandName, s.SupplierName,
+                     ISNULL(i.QuantityInStock, 0) AS QuantityInStock,
+                     ISNULL(i.ReservedQuantity, 0) AS ReservedQuantity,
+                     ISNULL(i.AvailableQuantity, 0) AS AvailableQuantity
+              FROM dbo.Products p
+              LEFT JOIN dbo.Categories c ON c.CategoryId = p.CategoryId
+              LEFT JOIN dbo.Brands b ON b.BrandId = p.BrandId
+              LEFT JOIN dbo.Suppliers s ON s.SupplierId = p.SupplierId
+              LEFT JOIN dbo.Inventory i ON i.ProductId = p.ProductId";
 
         public string SelectAllSql
         {
-            get { return "SELECT " + SelectColumns + " FROM dbo.Products ORDER BY ProductId;"; }
+            get { return SelectJoinedBase + " ORDER BY p.ProductId;"; }
+        }
+
+        public string SelectActiveSql
+        {
+            get { return SelectJoinedBase + " WHERE p.IsActive = 1 ORDER BY p.ProductId;"; }
         }
 
         public string SelectByIdSql
         {
-            get { return "SELECT " + SelectColumns + " FROM dbo.Products WHERE ProductId = @Id;"; }
+            get { return SelectJoinedBase + " WHERE p.ProductId = @Id;"; }
         }
 
         public string InsertSql
         {
             get
             {
-                return "INSERT INTO dbo.Products " +
-                    "(SKU, ProductName, CategoryId, BrandId, Description, UnitPrice, CostPrice, ReorderLevel, IsActive) " +
-                    "VALUES (@SKU, @ProductName, @CategoryId, @BrandId, @Description, @UnitPrice, @CostPrice, @ReorderLevel, @IsActive); " +
-                    "SELECT CAST(SCOPE_IDENTITY() AS INT);";
+                return @"INSERT INTO dbo.Products
+                         (SKU, ProductName, CategoryId, BrandId, SupplierId, UnitOfMeasure,
+                          Description, UnitPrice, CostPrice, ReorderLevel, MaxStock, ImageUrl, IsActive)
+                         VALUES
+                         (@SKU, @ProductName, @CategoryId, @BrandId, @SupplierId, @UnitOfMeasure,
+                          @Description, @UnitPrice, @CostPrice, @ReorderLevel, @MaxStock, @ImageUrl, @IsActive);
+                         SELECT CAST(SCOPE_IDENTITY() AS INT);";
             }
         }
 
@@ -36,35 +54,68 @@ namespace Stock_Forgeeee.DataAccess
         {
             get
             {
-                return "UPDATE dbo.Products SET SKU = @SKU, ProductName = @ProductName, " +
-                    "CategoryId = @CategoryId, BrandId = @BrandId, Description = @Description, " +
-                    "UnitPrice = @UnitPrice, CostPrice = @CostPrice, ReorderLevel = @ReorderLevel, " +
-                    "IsActive = @IsActive, UpdatedAt = GETDATE() WHERE ProductId = @ProductId;";
+                return @"UPDATE dbo.Products
+                         SET SKU = @SKU,
+                             ProductName = @ProductName,
+                             CategoryId = @CategoryId,
+                             BrandId = @BrandId,
+                             SupplierId = @SupplierId,
+                             UnitOfMeasure = @UnitOfMeasure,
+                             Description = @Description,
+                             UnitPrice = @UnitPrice,
+                             CostPrice = @CostPrice,
+                             ReorderLevel = @ReorderLevel,
+                             MaxStock = @MaxStock,
+                             ImageUrl = @ImageUrl,
+                             IsActive = @IsActive,
+                             UpdatedAt = GETDATE()
+                         WHERE ProductId = @ProductId;";
             }
         }
 
         public string DeleteSql
         {
-            get { return "DELETE FROM dbo.Products WHERE ProductId = @Id;"; }
+            get { return "UPDATE dbo.Products SET IsActive = 0, UpdatedAt = GETDATE() WHERE ProductId = @Id;"; }
+        }
+
+        public string SetActiveStatusSql
+        {
+            get { return "UPDATE dbo.Products SET IsActive = @IsActive, UpdatedAt = GETDATE() WHERE ProductId = @Id;"; }
         }
 
         public Product Map(IDataRecord record)
         {
-            return new Product
+            var product = new Product
             {
-                ProductId = record.GetInt32(record.GetOrdinal("ProductId")),
-                Sku = record.GetString(record.GetOrdinal("SKU")),
-                ProductName = record.GetString(record.GetOrdinal("ProductName")),
-                CategoryId = GetNullableInt32(record, "CategoryId"),
-                BrandId = GetNullableInt32(record, "BrandId"),
-                Description = GetNullableString(record, "Description"),
-                UnitPrice = record.GetDecimal(record.GetOrdinal("UnitPrice")),
-                CostPrice = record.GetDecimal(record.GetOrdinal("CostPrice")),
-                ReorderLevel = record.GetInt32(record.GetOrdinal("ReorderLevel")),
-                IsActive = record.GetBoolean(record.GetOrdinal("IsActive")),
-                CreatedAt = record.GetDateTime(record.GetOrdinal("CreatedAt")),
-                UpdatedAt = GetNullableDateTime(record, "UpdatedAt")
+                ProductId = record.GetInt32Value("ProductId"),
+                Sku = record.GetStringValue("SKU"),
+                ProductName = record.GetStringValue("ProductName"),
+                CategoryId = record.GetNullableInt32("CategoryId"),
+                BrandId = record.GetNullableInt32("BrandId"),
+                SupplierId = record.HasColumn("SupplierId") ? record.GetNullableInt32("SupplierId") : null,
+                UnitOfMeasure = record.HasColumn("UnitOfMeasure") ? (record.GetStringValue("UnitOfMeasure") ?? "Piece") : "Piece",
+                Description = record.GetStringValue("Description"),
+                UnitPrice = record.GetDecimalValue("UnitPrice"),
+                CostPrice = record.GetDecimalValue("CostPrice"),
+                ReorderLevel = record.GetInt32Value("ReorderLevel"),
+                MaxStock = record.HasColumn("MaxStock") ? record.GetInt32Value("MaxStock", 100) : 100,
+                ImageUrl = record.HasColumn("ImageUrl") ? record.GetStringValue("ImageUrl") : null,
+                IsActive = record.GetBooleanValue("IsActive", true),
+                CreatedAt = record.GetDateTimeValue("CreatedAt"),
+                UpdatedAt = record.GetNullableDateTime("UpdatedAt"),
+                CategoryName = record.GetOptionalString("CategoryName"),
+                BrandName = record.GetOptionalString("BrandName"),
+                SupplierName = record.GetOptionalString("SupplierName")
             };
+
+            if (record.HasColumn("QuantityInStock"))
+                product.QuantityInStock = record.GetInt32Value("QuantityInStock");
+            if (record.HasColumn("ReservedQuantity"))
+                product.ReservedQuantity = record.GetInt32Value("ReservedQuantity");
+            if (record.HasColumn("AvailableQuantity"))
+                product.AvailableQuantity = record.GetInt32Value("AvailableQuantity");
+
+            return product;
         }
 
         public void AddInsertParameters(SqlCommand command, Product product)
@@ -80,45 +131,20 @@ namespace Stock_Forgeeee.DataAccess
 
         private static void AddProductParameters(SqlCommand command, Product product)
         {
-            command.Parameters.Add("@SKU", SqlDbType.NVarChar, 50).Value = product.Sku;
-            command.Parameters.Add("@ProductName", SqlDbType.NVarChar, 150).Value = product.ProductName;
-            command.Parameters.Add("@CategoryId", SqlDbType.Int).Value =
-                product.CategoryId.HasValue ? (object)product.CategoryId.Value : DBNull.Value;
-            command.Parameters.Add("@BrandId", SqlDbType.Int).Value =
-                product.BrandId.HasValue ? (object)product.BrandId.Value : DBNull.Value;
-            command.Parameters.Add("@Description", SqlDbType.NVarChar, 1000).Value =
-                product.Description == null ? (object)DBNull.Value : product.Description;
-
-            SqlParameter unitPrice = command.Parameters.Add("@UnitPrice", SqlDbType.Decimal);
-            unitPrice.Precision = 18;
-            unitPrice.Scale = 2;
-            unitPrice.Value = product.UnitPrice;
-
-            SqlParameter costPrice = command.Parameters.Add("@CostPrice", SqlDbType.Decimal);
-            costPrice.Precision = 18;
-            costPrice.Scale = 2;
-            costPrice.Value = product.CostPrice;
-
+            command.Parameters.Add("@SKU", SqlDbType.NVarChar, 50).Value = (product.Sku ?? string.Empty).Trim();
+            command.Parameters.Add("@ProductName", SqlDbType.NVarChar, 150).Value = (product.ProductName ?? string.Empty).Trim();
+            command.AddNullableIntParameter("@CategoryId", product.CategoryId);
+            command.AddNullableIntParameter("@BrandId", product.BrandId);
+            command.AddNullableIntParameter("@SupplierId", product.SupplierId);
+            command.Parameters.Add("@UnitOfMeasure", SqlDbType.NVarChar, 50).Value =
+                string.IsNullOrWhiteSpace(product.UnitOfMeasure) ? "Piece" : product.UnitOfMeasure.Trim();
+            command.AddNullableStringParameter("@Description", 1000, product.Description);
+            command.AddDecimalParameter("@UnitPrice", product.UnitPrice);
+            command.AddDecimalParameter("@CostPrice", product.CostPrice);
             command.Parameters.Add("@ReorderLevel", SqlDbType.Int).Value = product.ReorderLevel;
+            command.Parameters.Add("@MaxStock", SqlDbType.Int).Value = product.MaxStock > 0 ? product.MaxStock : 100;
+            command.AddNullableStringParameter("@ImageUrl", 255, product.ImageUrl);
             command.Parameters.Add("@IsActive", SqlDbType.Bit).Value = product.IsActive;
-        }
-
-        private static int? GetNullableInt32(IDataRecord record, string columnName)
-        {
-            int ordinal = record.GetOrdinal(columnName);
-            return record.IsDBNull(ordinal) ? (int?)null : record.GetInt32(ordinal);
-        }
-
-        private static string GetNullableString(IDataRecord record, string columnName)
-        {
-            int ordinal = record.GetOrdinal(columnName);
-            return record.IsDBNull(ordinal) ? null : record.GetString(ordinal);
-        }
-
-        private static DateTime? GetNullableDateTime(IDataRecord record, string columnName)
-        {
-            int ordinal = record.GetOrdinal(columnName);
-            return record.IsDBNull(ordinal) ? (DateTime?)null : record.GetDateTime(ordinal);
         }
     }
 }

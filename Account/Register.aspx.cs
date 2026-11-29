@@ -112,13 +112,23 @@ namespace Stock_Forgeeee.Account
                 return;
             }
 
-            string error = new AccountService().Register(
-                storeName, fullName, email, phone, ddlStoreCategory.SelectedValue, password);
-            if (!string.IsNullOrEmpty(error))
+            try
+            {
+                string error = new AccountService().Register(
+                    storeName, fullName, email, phone, ddlStoreCategory.SelectedValue, password);
+                if (!string.IsNullOrEmpty(error))
+                {
+                    pnlAlert.Visible = true;
+                    pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
+                    lblAlertMessage.Text = error;
+                    return;
+                }
+            }
+            catch (DataAccessException ex)
             {
                 pnlAlert.Visible = true;
                 pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
-                lblAlertMessage.Text = error;
+                lblAlertMessage.Text = ex.UserMessage;
                 return;
             }
 

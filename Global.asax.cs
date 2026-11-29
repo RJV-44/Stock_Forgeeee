@@ -1,6 +1,7 @@
 using System;
+using System.Data.SqlClient;
 using System.Web;
-using System.Web.Security;
+using Stock_Forgeeee.DataAccess;
 
 namespace Stock_Forgeeee
 {
@@ -74,6 +75,34 @@ namespace Stock_Forgeeee
                  path.IndexOf("/reports/", StringComparison.OrdinalIgnoreCase) >= 0))
             {
                 context.Response.Redirect("~/Dashboard.aspx?denied=1", true);
+            }
+        }
+
+        protected void Application_Error(object sender, EventArgs e)
+        {
+            HttpContext context = HttpContext.Current;
+            if (context == null)
+                return;
+
+            Exception ex = context.Server.GetLastError();
+            if (ex == null)
+                return;
+
+            Exception root = ex.GetBaseException();
+            string url = context.Request != null ? context.Request.RawUrl : string.Empty;
+            string errorId = AppLogger.LogError("Global.Application_Error", root, "Url=" + url);
+
+            // Prevent unhandled database or server exceptions from leaking stack details to the browser.
+            bool isDatabaseFailure = root is SqlException || root is DataAccessException;
+            bool isAlreadyErrorPage = url.IndexOf("/Error/", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            if (!isAlreadyErrorPage && (isDatabaseFailure || !context.IsDebuggingEnabled))
+            {
+                context.Server.ClearError();
+                context.Response.Redirect(
+                    context.Response.ApplyAppPathModifier("~/Error/500.aspx") + "?ref=" + context.Server.UrlEncode(errorId),
+                    false);
+                context.ApplicationInstance.CompleteRequest();
             }
         }
 

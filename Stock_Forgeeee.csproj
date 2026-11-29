@@ -184,12 +184,49 @@
       <DependentUpon>ProductList.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
     </Compile>
+    <Compile Include="Models\Brand.cs" />
+    <Compile Include="Models\Category.cs" />
+    <Compile Include="Models\Customer.cs" />
+    <Compile Include="Models\InventoryItem.cs" />
+    <Compile Include="Models\InventoryTransaction.cs" />
+    <Compile Include="Models\InvoicePayment.cs" />
+    <Compile Include="Models\Notification.cs" />
     <Compile Include="Models\Product.cs" />
+    <Compile Include="Models\Purchase.cs" />
+    <Compile Include="Models\PurchaseItem.cs" />
+    <Compile Include="Models\PurchaseReceipt.cs" />
+    <Compile Include="Models\RolePermissionModels.cs" />
+    <Compile Include="Models\Sale.cs" />
+    <Compile Include="Models\SaleItem.cs" />
+    <Compile Include="Models\StoreSettings.cs" />
+    <Compile Include="Models\Supplier.cs" />
+    <Compile Include="Models\User.cs" />
+    <Compile Include="DataAccess\AppLogger.cs" />
+    <Compile Include="DataAccess\BrandRepository.cs" />
+    <Compile Include="DataAccess\CategoryRepository.cs" />
+    <Compile Include="DataAccess\CustomerRepository.cs" />
+    <Compile Include="DataAccess\DatabaseService.cs" />
+    <Compile Include="DataAccess\DataAccessException.cs" />
+    <Compile Include="DataAccess\GenericRepository.cs" />
     <Compile Include="DataAccess\IRepository.cs" />
     <Compile Include="DataAccess\ISqlEntityMapper.cs" />
-    <Compile Include="DataAccess\GenericRepository.cs" />
-    <Compile Include="DataAccess\ProductSqlEntityMapper.cs" />
+    <Compile Include="DataAccess\InventoryRepository.cs" />
+    <Compile Include="DataAccess\InventoryTransactionRepository.cs" />
+    <Compile Include="DataAccess\InvoicePaymentRepository.cs" />
+    <Compile Include="DataAccess\NotificationRepository.cs" />
     <Compile Include="DataAccess\ProductRepository.cs" />
+    <Compile Include="DataAccess\ProductSqlEntityMapper.cs" />
+    <Compile Include="DataAccess\PurchaseItemRepository.cs" />
+    <Compile Include="DataAccess\PurchaseReceiptRepository.cs" />
+    <Compile Include="DataAccess\PurchaseRepository.cs" />
+    <Compile Include="DataAccess\RolePermissionRepository.cs" />
+    <Compile Include="DataAccess\SaleItemRepository.cs" />
+    <Compile Include="DataAccess\SaleRepository.cs" />
+    <Compile Include="DataAccess\SettingsRepository.cs" />
+    <Compile Include="DataAccess\SqlDataReaderExtensions.cs" />
+    <Compile Include="DataAccess\SupplierRepository.cs" />
+    <Compile Include="DataAccess\UserRepository.cs" />
+    <Compile Include="DataAccess\WebFormHelpers.cs" />
     <Compile Include="Products\AddProduct.aspx.cs">
       <DependentUpon>AddProduct.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>

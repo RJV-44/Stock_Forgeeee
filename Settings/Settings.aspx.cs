@@ -2,6 +2,8 @@ using System;
 using System.Text.RegularExpressions;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+using Stock_Forgeeee.DataAccess;
+using Stock_Forgeeee.Models;
 
 namespace Stock_Forgeeee.Settings
 {
@@ -20,6 +22,25 @@ namespace Stock_Forgeeee.Settings
             if (!IsPostBack)
             {
                 if (pnlAlert != null) pnlAlert.Visible = false;
+                LoadSettings();
+            }
+        }
+
+        private void LoadSettings()
+        {
+            try
+            {
+                StoreSettings settings = new SettingsRepository().GetCurrentSettings();
+                if (settings == null) return;
+
+                txtBusinessName.Text = settings.BusinessName;
+                txtBusinessPhone.Text = settings.BusinessPhone;
+                txtBusinessEmail.Text = settings.BusinessEmail;
+                txtAddress.Text = settings.Address ?? string.Empty;
+            }
+            catch (DataAccessException ex)
+            {
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, ex.UserMessage);
             }
         }
 
@@ -27,57 +48,60 @@ namespace Stock_Forgeeee.Settings
         {
             if (!Page.IsValid)
             {
-                ShowAlert("Please address all settings validation errors.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Please address all settings validation errors.");
                 return;
             }
 
-            // Server-side controller validation
             if (string.IsNullOrWhiteSpace(txtBusinessName.Text))
             {
-                ShowAlert("Business name is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Business name is required.");
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(txtBusinessPhone.Text))
             {
-                ShowAlert("Business contact phone is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Business contact phone is required.");
                 return;
             }
 
             if (!Regex.IsMatch(txtBusinessPhone.Text.Trim(), @"^(\+?[0-9\s\-\(\)]{8,16})$"))
             {
-                ShowAlert("A valid phone number is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "A valid phone number is required.");
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(txtBusinessEmail.Text))
             {
-                ShowAlert("Business email is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Business email is required.");
                 return;
-            } 
+            }
 
             if (!Regex.IsMatch(txtBusinessEmail.Text.Trim(), @"^\w+([-+.']\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$"))
             {
-                ShowAlert("A valid email address is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "A valid email address is required.");
                 return;
             }
 
-            // Success feedback
-            if (pnlAlert != null && lblAlertMessage != null)
+            try
             {
-                pnlAlert.Visible = true;
-                pnlAlert.CssClass = "val-alert val-alert-success";
-                lblAlertMessage.Text = "Business settings saved successfully!";
-            }
-        }
+                var repo = new SettingsRepository();
+                StoreSettings current = repo.GetCurrentSettings() ?? new StoreSettings
+                {
+                    CurrencySymbol = "₹",
+                    DefaultTaxRate = 18.00m
+                };
 
-        private void ShowAlert(string message)
-        {
-            if (pnlAlert != null && lblAlertMessage != null)
+                current.BusinessName = txtBusinessName.Text.Trim();
+                current.BusinessPhone = txtBusinessPhone.Text.Trim();
+                current.BusinessEmail = txtBusinessEmail.Text.Trim();
+                current.Address = txtAddress != null ? txtAddress.Text.Trim() : null;
+
+                repo.SaveSettings(current);
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Business settings saved successfully!", isSuccess: true);
+            }
+            catch (DataAccessException ex)
             {
-                pnlAlert.Visible = true;
-                pnlAlert.CssClass = "val-alert val-alert-danger";
-                lblAlertMessage.Text = message;
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, ex.UserMessage);
             }
         }
     }

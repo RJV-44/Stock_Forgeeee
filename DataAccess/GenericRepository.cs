@@ -5,105 +5,155 @@ using System.Data.SqlClient;
 
 namespace Stock_Forgeeee.DataAccess
 {
-    public class GenericRepository<T> : IRepository<T> where T : class
+    public class GenericRepository<T> : ITransactionalRepository<T> where T : class
     {
-        protected readonly string ConnectionString;
+        protected readonly DatabaseService Db;
         protected readonly ISqlEntityMapper<T> Mapper;
 
-        public GenericRepository(string connectionString, ISqlEntityMapper<T> mapper)
+        protected string ConnectionString
         {
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                throw new ArgumentException("A database connection string is required.", "connectionString");
-            }
+            get { return Db.ConnectionString; }
+        }
 
-            ConnectionString = connectionString;
+        public GenericRepository(ISqlEntityMapper<T> mapper)
+            : this(new DatabaseService(), mapper)
+        {
+        }
+
+        public GenericRepository(string connectionString, ISqlEntityMapper<T> mapper)
+            : this(new DatabaseService(connectionString), mapper)
+        {
+        }
+
+        public GenericRepository(DatabaseService databaseService, ISqlEntityMapper<T> mapper)
+        {
+            Db = databaseService ?? throw new ArgumentNullException("databaseService");
             Mapper = mapper ?? throw new ArgumentNullException("mapper");
         }
 
-        public IList<T> GetAll()
+        public virtual IList<T> GetAll()
         {
-            var entities = new List<T>();
-
-            using (var connection = new SqlConnection(ConnectionString))
-            using (var command = new SqlCommand(Mapper.SelectAllSql, connection))
-            {
-                connection.Open();
-                using (var reader = command.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        entities.Add(Mapper.Map(reader));
-                    }
-                }
-            }
-
-            return entities;
+            return Db.ExecuteReader(
+                Mapper.SelectAllSql,
+                Mapper.Map,
+                operationName: GetType().Name + ".GetAll");
         }
 
-        public T GetById(int id)
+        public virtual IList<T> GetAllActive()
         {
-            using (var connection = new SqlConnection(ConnectionString))
-            using (var command = new SqlCommand(Mapper.SelectByIdSql, connection))
-            {
-                command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-                connection.Open();
-
-                using (var reader = command.ExecuteReader(CommandBehavior.SingleRow))
-                {
-                    return reader.Read() ? Mapper.Map(reader) : null;
-                }
-            }
+            var softDeleteMapper = Mapper as ISoftDeleteSqlEntityMapper<T>;
+            string sql = softDeleteMapper != null ? softDeleteMapper.SelectActiveSql : Mapper.SelectAllSql;
+            return Db.ExecuteReader(
+                sql,
+                Mapper.Map,
+                operationName: GetType().Name + ".GetAllActive");
         }
 
-        public int Add(T entity)
+        public virtual T GetById(int id)
+        {
+            return GetById(id, null, null);
+        }
+
+        public virtual T GetById(int id, SqlConnection connection, SqlTransaction transaction)
+        {
+            return Db.ExecuteSingle(
+                Mapper.SelectByIdSql,
+                Mapper.Map,
+                cmd => cmd.Parameters.Add("@Id", SqlDbType.Int).Value = id,
+                connection,
+                transaction,
+                GetType().Name + ".GetById");
+        }
+
+        public virtual int Add(T entity)
+        {
+            return Add(entity, null, null);
+        }
+
+        public virtual int Add(T entity, SqlConnection connection, SqlTransaction transaction)
         {
             if (entity == null)
-            {
                 throw new ArgumentNullException("entity");
-            }
 
-            using (var connection = new SqlConnection(ConnectionString))
-            using (var command = new SqlCommand(Mapper.InsertSql, connection))
+            object result = Db.ExecuteScalar(
+                Mapper.InsertSql,
+                cmd => Mapper.AddInsertParameters(cmd, entity),
+                connection,
+                transaction,
+                GetType().Name + ".Add");
+
+            if (result == null || result == DBNull.Value)
             {
-                Mapper.AddInsertParameters(command, entity);
-                connection.Open();
-
-                object result = command.ExecuteScalar();
-                if (result == null || result == DBNull.Value)
-                {
-                    throw new InvalidOperationException("The insert command did not return a generated identifier.");
-                }
-
-                return Convert.ToInt32(result);
+                throw new DataAccessException(
+                    DataAccessErrorKind.Unknown,
+                    "The insert command did not return a generated identifier.");
             }
+
+            return Convert.ToInt32(result);
         }
 
-        public bool Update(T entity)
+        public virtual bool Update(T entity)
+        {
+            return Update(entity, null, null);
+        }
+
+        public virtual bool Update(T entity, SqlConnection connection, SqlTransaction transaction)
         {
             if (entity == null)
-            {
                 throw new ArgumentNullException("entity");
-            }
 
-            using (var connection = new SqlConnection(ConnectionString))
-            using (var command = new SqlCommand(Mapper.UpdateSql, connection))
-            {
-                Mapper.AddUpdateParameters(command, entity);
-                connection.Open();
-                return command.ExecuteNonQuery() > 0;
-            }
+            int affected = Db.ExecuteNonQuery(
+                Mapper.UpdateSql,
+                cmd => Mapper.AddUpdateParameters(cmd, entity),
+                connection,
+                transaction,
+                GetType().Name + ".Update");
+
+            return affected > 0;
         }
 
-        public bool Delete(int id)
+        public virtual bool Delete(int id)
         {
-            using (var connection = new SqlConnection(ConnectionString))
-            using (var command = new SqlCommand(Mapper.DeleteSql, connection))
+            return Delete(id, null, null);
+        }
+
+        public virtual bool Delete(int id, SqlConnection connection, SqlTransaction transaction)
+        {
+            int affected = Db.ExecuteNonQuery(
+                Mapper.DeleteSql,
+                cmd => cmd.Parameters.Add("@Id", SqlDbType.Int).Value = id,
+                connection,
+                transaction,
+                GetType().Name + ".Delete");
+
+            return affected > 0;
+        }
+
+        public virtual bool SetActiveStatus(int id, bool isActive)
+        {
+            return SetActiveStatus(id, isActive, null, null);
+        }
+
+        public virtual bool SetActiveStatus(int id, bool isActive, SqlConnection connection, SqlTransaction transaction)
+        {
+            var softDeleteMapper = Mapper as ISoftDeleteSqlEntityMapper<T>;
+            if (softDeleteMapper == null)
             {
-                command.Parameters.Add("@Id", SqlDbType.Int).Value = id;
-                connection.Open();
-                return command.ExecuteNonQuery() > 0;
+                throw new NotSupportedException(typeof(T).Name + " does not support IsActive soft-delete status.");
             }
+
+            int affected = Db.ExecuteNonQuery(
+                softDeleteMapper.SetActiveStatusSql,
+                cmd =>
+                {
+                    cmd.Parameters.Add("@Id", SqlDbType.Int).Value = id;
+                    cmd.Parameters.Add("@IsActive", SqlDbType.Bit).Value = isActive;
+                },
+                connection,
+                transaction,
+                GetType().Name + ".SetActiveStatus");
+
+            return affected > 0;
         }
     }
 }

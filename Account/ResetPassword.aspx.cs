@@ -59,13 +59,23 @@ namespace Stock_Forgeeee.Account
                 return;
             }
 
-            string token = Request.QueryString["token"];
-            if (string.IsNullOrWhiteSpace(token) ||
-                !new AccountService().ResetPassword(token, newPassword))
+            try
+            {
+                string token = Request.QueryString["token"];
+                if (string.IsNullOrWhiteSpace(token) ||
+                    !new AccountService().ResetPassword(token, newPassword))
+                {
+                    pnlAlert.Visible = true;
+                    pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
+                    lblAlertMessage.Text = "This password reset link is invalid or has expired.";
+                    return;
+                }
+            }
+            catch (DataAccessException ex)
             {
                 pnlAlert.Visible = true;
                 pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
-                lblAlertMessage.Text = "This password reset link is invalid or has expired.";
+                lblAlertMessage.Text = ex.UserMessage;
                 return;
             }
 

@@ -15,4 +15,10 @@ namespace Stock_Forgeeee.DataAccess
         void AddInsertParameters(SqlCommand command, T entity);
         void AddUpdateParameters(SqlCommand command, T entity);
     }
+
+    public interface ISoftDeleteSqlEntityMapper<T> : ISqlEntityMapper<T> where T : class
+    {
+        string SelectActiveSql { get; }
+        string SetActiveStatusSql { get; }
+    }
 }

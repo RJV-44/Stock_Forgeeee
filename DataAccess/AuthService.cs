@@ -3,7 +3,6 @@ using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
 using System.Security.Cryptography;
-using System.Text;
 
 namespace Stock_Forgeeee.DataAccess
 {
@@ -25,15 +24,16 @@ namespace Stock_Forgeeee.DataAccess
     public sealed class AuthService
     {
         private const int HashIterations = 100000;
-        private readonly string _connectionString;
+        private readonly DatabaseService _db;
 
         public AuthService()
+            : this(new DatabaseService())
         {
-            ConnectionStringSettings settings = ConfigurationManager.ConnectionStrings["StockForgeDb"];
-            if (settings == null || string.IsNullOrWhiteSpace(settings.ConnectionString))
-                throw new InvalidOperationException("The StockForgeDb connection string is missing.");
+        }
 
-            _connectionString = settings.ConnectionString;
+        public AuthService(DatabaseService db)
+        {
+            _db = db ?? throw new ArgumentNullException("db");
         }
 
         public AuthResult Authenticate(string email, string password)
@@ -45,19 +45,13 @@ namespace Stock_Forgeeee.DataAccess
 
             try
             {
-                int failedAttempts;
-                using (var connection = new SqlConnection(_connectionString))
-                using (var command = new SqlCommand(
+                int failedAttempts = Convert.ToInt32(_db.ExecuteScalar(
                     @"SELECT COUNT(*) FROM dbo.UserLoginHistory
                       WHERE LOWER(Email) = LOWER(@Email)
                         AND Status = 'Failed'
                         AND LoginAt >= DATEADD(MINUTE, -15, GETDATE());",
-                    connection))
-                {
-                    command.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email;
-                    connection.Open();
-                    failedAttempts = Convert.ToInt32(command.ExecuteScalar());
-                }
+                    cmd => cmd.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email,
+                    operationName: "AuthService.Authenticate.CheckLockout"));
 
                 int maxFailures = ReadAppSetting("AuthMaxFailedAttempts", 5);
                 if (failedAttempts >= maxFailures)
@@ -70,7 +64,7 @@ namespace Stock_Forgeeee.DataAccess
                 string passwordHash = null;
                 bool isActive = false;
 
-                using (var connection = new SqlConnection(_connectionString))
+                using (SqlConnection connection = _db.OpenConnection())
                 using (var command = new SqlCommand(
                     @"SELECT u.UserId, u.FullName, u.Email, u.PasswordHash, u.IsActive, r.RoleName
                       FROM dbo.Users u INNER JOIN dbo.Roles r ON r.RoleId = u.RoleId
@@ -78,20 +72,19 @@ namespace Stock_Forgeeee.DataAccess
                     connection))
                 {
                     command.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email;
-                    connection.Open();
                     using (SqlDataReader reader = command.ExecuteReader(CommandBehavior.SingleRow))
                     {
                         if (reader.Read())
                         {
                             user = new AuthUser
                             {
-                                UserId = reader.GetInt32(reader.GetOrdinal("UserId")),
-                                FullName = reader.GetString(reader.GetOrdinal("FullName")),
-                                Email = reader.GetString(reader.GetOrdinal("Email")),
-                                RoleName = reader.GetString(reader.GetOrdinal("RoleName"))
+                                UserId = reader.GetInt32Value("UserId"),
+                                FullName = reader.GetStringValue("FullName"),
+                                Email = reader.GetStringValue("Email"),
+                                RoleName = reader.GetStringValue("RoleName")
                             };
-                            passwordHash = reader.GetString(reader.GetOrdinal("PasswordHash"));
-                            isActive = reader.GetBoolean(reader.GetOrdinal("IsActive"));
+                            passwordHash = reader.GetStringValue("PasswordHash");
+                            isActive = reader.GetBooleanValue("IsActive");
                         }
                     }
                 }
@@ -119,29 +112,29 @@ namespace Stock_Forgeeee.DataAccess
                 if (!passwordHash.StartsWith("SF1;", StringComparison.Ordinal))
                     UpdatePasswordHash(user.UserId, HashPassword(password));
 
-                using (var connection = new SqlConnection(_connectionString))
-                using (var command = new SqlCommand(
+                _db.ExecuteNonQuery(
                     @"UPDATE dbo.Users SET LastLoginAt = GETDATE(), UpdatedAt = GETDATE()
-                      WHERE UserId = @UserId;", connection))
-                {
-                    command.Parameters.Add("@UserId", SqlDbType.Int).Value = user.UserId;
-                    connection.Open();
-                    command.ExecuteNonQuery();
-                }
+                      WHERE UserId = @UserId;",
+                    cmd => cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = user.UserId,
+                    operationName: "AuthService.Authenticate.UpdateLastLogin");
 
                 RecordLoginAttempt(user.UserId, email, "Success");
                 return new AuthResult { Succeeded = true, User = user };
             }
-            catch (SqlException)
+            catch (DataAccessException ex)
             {
-                return new AuthResult { Message = "Unable to connect to the database. Please try again." };
+                return new AuthResult { Message = ex.UserMessage };
+            }
+            catch (SqlException ex)
+            {
+                DataAccessException translated = DataAccessExceptionHandler.TranslateAndLog("AuthService.Authenticate", ex);
+                return new AuthResult { Message = translated.UserMessage };
             }
         }
 
         public void RecordLogout(int? userId, string email)
         {
-            using (var connection = new SqlConnection(_connectionString))
-            using (var command = new SqlCommand(
+            _db.ExecuteNonQuery(
                 @"UPDATE dbo.UserLoginHistory
                   SET LogoutAt = GETDATE()
                   WHERE LoginHistoryId = (
@@ -150,47 +143,43 @@ namespace Stock_Forgeeee.DataAccess
                         AND LOWER(Email) = LOWER(@Email)
                         AND Status = 'Success'
                       ORDER BY LoginAt DESC);",
-                connection))
-            {
-                command.Parameters.Add("@UserId", SqlDbType.Int).Value = (object)userId ?? DBNull.Value;
-                command.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email ?? string.Empty;
-                connection.Open();
-                command.ExecuteNonQuery();
-            }
+                cmd =>
+                {
+                    cmd.AddNullableIntParameter("@UserId", userId);
+                    cmd.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email ?? string.Empty;
+                },
+                operationName: "AuthService.RecordLogout");
         }
 
         private void RecordLoginAttempt(int? userId, string email, string status)
         {
-            using (var connection = new SqlConnection(_connectionString))
-            using (var command = new SqlCommand(
+            _db.ExecuteNonQuery(
                 @"INSERT INTO dbo.UserLoginHistory (UserId, Email, IpAddress, Status)
                   VALUES (@UserId, @Email, @IpAddress, @Status);",
-                connection))
-            {
-                command.Parameters.Add("@UserId", SqlDbType.Int).Value = (object)userId ?? DBNull.Value;
-                command.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email;
-                command.Parameters.Add("@IpAddress", SqlDbType.NVarChar, 50).Value =
-                    System.Web.HttpContext.Current != null
-                        ? (System.Web.HttpContext.Current.Request.UserHostAddress ?? string.Empty)
-                        : string.Empty;
-                command.Parameters.Add("@Status", SqlDbType.NVarChar, 30).Value = status;
-                connection.Open();
-                command.ExecuteNonQuery();
-            }
+                cmd =>
+                {
+                    cmd.AddNullableIntParameter("@UserId", userId);
+                    cmd.Parameters.Add("@Email", SqlDbType.NVarChar, 100).Value = email;
+                    cmd.Parameters.Add("@IpAddress", SqlDbType.NVarChar, 50).Value =
+                        System.Web.HttpContext.Current != null
+                            ? (System.Web.HttpContext.Current.Request.UserHostAddress ?? string.Empty)
+                            : string.Empty;
+                    cmd.Parameters.Add("@Status", SqlDbType.NVarChar, 30).Value = status;
+                },
+                operationName: "AuthService.RecordLoginAttempt");
         }
 
         private void UpdatePasswordHash(int userId, string passwordHash)
         {
-            using (var connection = new SqlConnection(_connectionString))
-            using (var command = new SqlCommand(
+            _db.ExecuteNonQuery(
                 @"UPDATE dbo.Users SET PasswordHash = @PasswordHash, UpdatedAt = GETDATE()
-                  WHERE UserId = @UserId;", connection))
-            {
-                command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
-                command.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 255).Value = passwordHash;
-                connection.Open();
-                command.ExecuteNonQuery();
-            }
+                  WHERE UserId = @UserId;",
+                cmd =>
+                {
+                    cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+                    cmd.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 255).Value = passwordHash;
+                },
+                operationName: "AuthService.UpdatePasswordHash");
         }
 
         public static string HashPassword(string password)

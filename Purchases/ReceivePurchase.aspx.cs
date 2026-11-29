@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+using Stock_Forgeeee.DataAccess;
+using Stock_Forgeeee.Models;
 
 namespace Stock_Forgeeee.Purchases
 {
@@ -19,6 +22,10 @@ namespace Stock_Forgeeee.Purchases
             if (!IsPostBack)
             {
                 if (pnlAlert != null) pnlAlert.Visible = false;
+                if (txtReceivedDate != null && string.IsNullOrWhiteSpace(txtReceivedDate.Text))
+                    txtReceivedDate.Text = DateTime.Now.ToString("yyyy-MM-dd");
+                if (txtReceivedBy != null && string.IsNullOrWhiteSpace(txtReceivedBy.Text))
+                    txtReceivedBy.Text = Session["UserName"] as string ?? string.Empty;
             }
         }
 
@@ -26,27 +33,68 @@ namespace Stock_Forgeeee.Purchases
         {
             if (!Page.IsValid)
             {
-                ShowAlert("Please check the form for receipt validation errors.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Please check the form for receipt validation errors.");
                 return;
             }
 
-            // Validate received date format if supplied
-            DateTime receivedDate;
-            if (!string.IsNullOrWhiteSpace(txtReceivedDate.Text) && !DateTime.TryParse(txtReceivedDate.Text.Trim(), out receivedDate))
+            DateTime receivedDate = DateTime.Now;
+            if (!string.IsNullOrWhiteSpace(txtReceivedDate.Text) &&
+                !DateTime.TryParse(txtReceivedDate.Text.Trim(), out receivedDate))
             {
-                ShowAlert("Invalid received date format.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Invalid received date format.");
                 return;
             }
 
-            Response.Redirect("PurchaseOrderDetails.aspx?id=PO-2026-0048");
-        }
-
-        private void ShowAlert(string message)
-        {
-            if (pnlAlert != null && lblAlertMessage != null)
+            try
             {
-                pnlAlert.Visible = true;
-                lblAlertMessage.Text = message;
+                var purchaseRepo = new PurchaseRepository();
+                int? purchaseId = WebFormHelpers.GetQueryInt(Request, "id");
+                Purchase purchase = purchaseId.HasValue
+                    ? purchaseRepo.GetById(purchaseId.Value)
+                    : (!string.IsNullOrWhiteSpace(Request.QueryString["id"])
+                        ? purchaseRepo.GetByPoNumber(Request.QueryString["id"])
+                        : null);
+
+                if (purchase == null)
+                {
+                    WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Purchase order could not be found.");
+                    return;
+                }
+
+                IList<PurchaseItem> orderItems = new PurchaseItemRepository().GetByPurchaseId(purchase.PurchaseId);
+                var receiptItems = new List<PurchaseReceiptItem>();
+                foreach (PurchaseItem item in orderItems)
+                {
+                    int remaining = item.Quantity - item.ReceivedQuantity;
+                    if (remaining > 0)
+                    {
+                        receiptItems.Add(new PurchaseReceiptItem
+                        {
+                            PurchaseItemId = item.PurchaseItemId,
+                            ProductId = item.ProductId,
+                            QuantityReceived = remaining,
+                            Condition = "Good"
+                        });
+                    }
+                }
+
+                var receiptRepo = new PurchaseReceiptRepository();
+                var receipt = new PurchaseReceipt
+                {
+                    PurchaseId = purchase.PurchaseId,
+                    ReceiptNumber = receiptRepo.GenerateNextReceiptNumber(),
+                    ReceiptDate = receivedDate,
+                    ReceivedBy = txtReceivedBy != null ? txtReceivedBy.Text.Trim() : (Session["UserName"] as string),
+                    Notes = txtNotes != null ? txtNotes.Text.Trim() : null
+                };
+
+                receiptRepo.RecordGoodsReceipt(receipt, receiptItems, WebFormHelpers.GetCurrentUserId(Session));
+                Response.Redirect("PurchaseOrderDetails.aspx?id=" + purchase.PurchaseId, false);
+                Context.ApplicationInstance.CompleteRequest();
+            }
+            catch (DataAccessException ex)
+            {
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, ex.UserMessage);
             }
         }
     }

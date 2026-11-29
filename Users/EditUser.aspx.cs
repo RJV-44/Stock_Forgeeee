@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+using Stock_Forgeeee.DataAccess;
+using Stock_Forgeeee.Models;
 
 namespace Stock_Forgeeee.Users
 {
@@ -20,6 +23,55 @@ namespace Stock_Forgeeee.Users
             if (!IsPostBack)
             {
                 if (pnlAlert != null) pnlAlert.Visible = false;
+                LoadRoles();
+                LoadUser();
+            }
+        }
+
+        private void LoadRoles()
+        {
+            try
+            {
+                IList<Role> roles = new RolePermissionRepository().GetAllActive();
+                if (ddlRole != null && roles.Count > 0)
+                {
+                    ddlRole.Items.Clear();
+                    foreach (Role role in roles)
+                    {
+                        ddlRole.Items.Add(new ListItem(role.RoleName, role.RoleId.ToString()));
+                    }
+                }
+            }
+            catch (DataAccessException ex)
+            {
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, ex.UserMessage);
+            }
+        }
+
+        private void LoadUser()
+        {
+            int? userId = WebFormHelpers.GetQueryInt(Request, "id");
+            if (!userId.HasValue) return;
+
+            try
+            {
+                User user = new UserRepository().GetById(userId.Value);
+                if (user == null)
+                {
+                    WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "User account was not found.");
+                    return;
+                }
+
+                ViewState["EditingUserId"] = user.UserId;
+                txtFullName.Text = user.FullName;
+                txtEmail.Text = user.Email;
+                txtPhone.Text = user.Phone ?? string.Empty;
+                WebFormHelpers.SelectDropDownByValue(ddlRole, user.RoleId.ToString());
+                WebFormHelpers.SelectDropDownByValue(ddlStatus, user.IsActive ? "Active" : "Inactive");
+            }
+            catch (DataAccessException ex)
+            {
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, ex.UserMessage);
             }
         }
 
@@ -27,38 +79,62 @@ namespace Stock_Forgeeee.Users
         {
             if (!Page.IsValid)
             {
-                ShowAlert("Please resolve validation errors before saving user details.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Please resolve validation errors before saving user details.");
                 return;
             }
 
-            // Server-side controller validation
             if (string.IsNullOrWhiteSpace(txtFullName.Text))
             {
-                ShowAlert("Full name is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Full name is required.");
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(txtEmail.Text) || !txtEmail.Text.Contains("@"))
             {
-                ShowAlert("A valid email address is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "A valid email address is required.");
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(txtPhone.Text))
             {
-                ShowAlert("Phone number is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Phone number is required.");
                 return;
             }
 
-            Response.Redirect("UserManagement.aspx");
-        }
-
-        private void ShowAlert(string message)
-        {
-            if (pnlAlert != null && lblAlertMessage != null)
+            int? userId = ViewState["EditingUserId"] as int? ?? WebFormHelpers.GetQueryInt(Request, "id");
+            if (!userId.HasValue)
             {
-                pnlAlert.Visible = true;
-                lblAlertMessage.Text = message;
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Missing user identifier.");
+                return;
+            }
+
+            try
+            {
+                var repo = new UserRepository();
+                User existing = repo.GetById(userId.Value);
+                if (existing == null)
+                {
+                    WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "User account no longer exists.");
+                    return;
+                }
+
+                int roleId;
+                if (ddlRole != null && int.TryParse(ddlRole.SelectedValue, out roleId))
+                    existing.RoleId = roleId;
+
+                existing.FullName = txtFullName.Text.Trim();
+                existing.Email = txtEmail.Text.Trim();
+                existing.Phone = txtPhone.Text.Trim();
+                existing.IsActive = ddlStatus == null ||
+                                    string.Equals(ddlStatus.SelectedValue, "Active", StringComparison.OrdinalIgnoreCase);
+
+                repo.Update(existing);
+                Response.Redirect("UserManagement.aspx", false);
+                Context.ApplicationInstance.CompleteRequest();
+            }
+            catch (DataAccessException ex)
+            {
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, ex.UserMessage);
             }
         }
     }

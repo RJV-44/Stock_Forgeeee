@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+using Stock_Forgeeee.DataAccess;
+using Stock_Forgeeee.Models;
 
 namespace Stock_Forgeeee.Users
 {
@@ -22,6 +25,28 @@ namespace Stock_Forgeeee.Users
             if (!IsPostBack)
             {
                 if (pnlAlert != null) pnlAlert.Visible = false;
+                LoadRoles();
+            }
+        }
+
+        private void LoadRoles()
+        {
+            try
+            {
+                IList<Role> roles = new RolePermissionRepository().GetAllActive();
+                if (ddlRole != null && roles.Count > 0)
+                {
+                    ddlRole.Items.Clear();
+                    foreach (Role role in roles)
+                    {
+                        ddlRole.Items.Add(new ListItem(role.RoleName, role.RoleId.ToString()));
+                    }
+                    WebFormHelpers.SelectDropDownByText(ddlRole, "Staff");
+                }
+            }
+            catch (DataAccessException ex)
+            {
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, ex.UserMessage);
             }
         }
 
@@ -29,44 +54,61 @@ namespace Stock_Forgeeee.Users
         {
             if (!Page.IsValid)
             {
-                ShowAlert("Please check the form for validation errors.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Please check the form for validation errors.");
                 return;
             }
 
-            // Server-side controller validation
             if (string.IsNullOrWhiteSpace(txtFullName.Text))
             {
-                ShowAlert("User full name is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "User full name is required.");
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(txtEmail.Text) || !txtEmail.Text.Contains("@"))
             {
-                ShowAlert("Valid email address is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Valid email address is required.");
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(txtPassword.Text))
+            if (string.IsNullOrWhiteSpace(txtPassword.Text) || txtPassword.Text.Length < 6)
             {
-                ShowAlert("Temporary password is required.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Temporary password must be at least 6 characters.");
                 return;
             }
 
             if (txtPassword.Text != txtConfirmPassword.Text)
             {
-                ShowAlert("Passwords do not match.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Passwords do not match.");
                 return;
             }
 
-            Response.Redirect("UserManagement.aspx");
-        }
-
-        private void ShowAlert(string message)
-        {
-            if (pnlAlert != null && lblAlertMessage != null)
+            try
             {
-                pnlAlert.Visible = true;
-                lblAlertMessage.Text = message;
+                int roleId;
+                if (ddlRole == null || !int.TryParse(ddlRole.SelectedValue, out roleId))
+                {
+                    Role fallbackRole = new RolePermissionRepository().GetByName(ddlRole != null ? ddlRole.SelectedValue : "Staff");
+                    roleId = fallbackRole != null ? fallbackRole.RoleId : 3;
+                }
+
+                var user = new User
+                {
+                    FullName = txtFullName.Text.Trim(),
+                    Email = txtEmail.Text.Trim(),
+                    Phone = txtPhone != null ? txtPhone.Text.Trim() : null,
+                    PasswordHash = AuthService.HashPassword(txtPassword.Text),
+                    RoleId = roleId,
+                    Notes = txtNotes != null ? txtNotes.Text.Trim() : null,
+                    IsActive = true
+                };
+
+                new UserRepository().Add(user);
+                Response.Redirect("UserManagement.aspx", false);
+                Context.ApplicationInstance.CompleteRequest();
+            }
+            catch (DataAccessException ex)
+            {
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, ex.UserMessage);
             }
         }
     }

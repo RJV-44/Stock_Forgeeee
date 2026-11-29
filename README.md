@@ -84,34 +84,34 @@ The following items describe the work still needed for a complete project.
 
 **Priority: Critical**
 
-- [ ] Review and standardize all ADO.NET repository patterns.
-- [ ] Add repositories for every major entity:
-  - [ ] Category
-  - [ ] Brand
-  - [ ] Customer
-  - [ ] Supplier
-  - [ ] Product
-  - [ ] Inventory
-  - [ ] Inventory transaction
-  - [ ] Purchase
-  - [ ] Purchase item
-  - [ ] Purchase receipt
-  - [ ] Sale
-  - [ ] Sale item
-  - [ ] Invoice payment
-  - [ ] User
-  - [ ] Role and permission
-  - [ ] Settings
-  - [ ] Notification
-- [ ] Move repeated SQL connection logic into a shared data-access service.
-- [ ] Use parameterized SQL or stored procedures for every query.
-- [ ] Centralize SQL exception handling and logging.
-- [ ] Prevent unhandled database exceptions from reaching the browser.
-- [ ] Return clear validation messages for duplicate SKU, email, supplier code, and customer code.
-- [ ] Use database transactions for operations containing more than one write.
-- [ ] Define a consistent soft-delete or `IsActive` strategy.
-- [ ] Replace hardcoded IDs and demo values in code-behind files.
-- [ ] Validate database names and connection strings for both LocalDB and SQL Server deployment.
+- [x] Review and standardize all ADO.NET repository patterns.
+- [x] Add repositories for every major entity:
+  - [x] Category
+  - [x] Brand
+  - [x] Customer
+  - [x] Supplier
+  - [x] Product
+  - [x] Inventory
+  - [x] Inventory transaction
+  - [x] Purchase
+  - [x] Purchase item
+  - [x] Purchase receipt
+  - [x] Sale
+  - [x] Sale item
+  - [x] Invoice payment
+  - [x] User
+  - [x] Role and permission
+  - [x] Settings
+  - [x] Notification
+- [x] Move repeated SQL connection logic into a shared data-access service.
+- [x] Use parameterized SQL or stored procedures for every query.
+- [x] Centralize SQL exception handling and logging.
+- [x] Prevent unhandled database exceptions from reaching the browser.
+- [x] Return clear validation messages for duplicate SKU, email, supplier code, and customer code.
+- [x] Use database transactions for operations containing more than one write.
+- [x] Define a consistent soft-delete or `IsActive` strategy.
+- [x] Replace hardcoded IDs and demo values in code-behind files.
+- [x] Validate database names and connection strings for both LocalDB and SQL Server deployment.
 
 **Recommended acceptance criteria**
 
