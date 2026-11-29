@@ -1,10 +1,12 @@
 using System;
 using System.Web.UI;
+using Stock_Forgeeee.DataAccess;
 
 namespace Stock_Forgeeee.Controls
 {
     public partial class Topbar : UserControl
     {
+        protected int UnreadNotificationCount { get; private set; }
         protected string DisplayName
         {
             get { return Session["UserName"] as string ?? "Authenticated User"; }
@@ -41,7 +43,15 @@ namespace Stock_Forgeeee.Controls
 
         protected void Page_Load(object sender, EventArgs e)
         {
-
+            try
+            {
+                int? userId = WebFormHelpers.GetCurrentUserId(Session);
+                UnreadNotificationCount = new NotificationRepository().GetUnreadCount(userId);
+            }
+            catch (DataAccessException)
+            {
+                UnreadNotificationCount = 0;
+            }
         }
     }
 }

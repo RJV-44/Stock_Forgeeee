@@ -37,10 +37,12 @@
             <span>Customers</span>
         </a>
 
+        <% if (CanViewPurchases) { %>
         <a href="<%= ResolveUrl("~/Purchases/MyPurchase.aspx") %>" class="nav-item <%= IsActive("purchases") %>">
             <i class="bi bi-cart3"></i>
             <span>Purchases</span>
         </a>
+        <% } %>
 
         <a href="<%= ResolveUrl("~/Sales/SalesList.aspx") %>" class="nav-item <%= IsActive("sales") %>">
             <i class="bi bi-receipt"></i>
@@ -52,10 +54,12 @@
             <span>Inventory</span>
         </a>
 
+        <% if (CanViewReports) { %>
         <a href="<%= ResolveUrl("~/Reports/ReportsDashboard.aspx") %>" class="nav-item <%= IsActive("reports") %>">
             <i class="bi bi-bar-chart"></i>
             <span>Reports</span>
         </a>
+        <% } %>
 
         <% if (CanViewSettings) { %>
         <a href="<%= ResolveUrl("~/Settings/Settings.aspx") %>" class="nav-item <%= IsActive("settings") %>">

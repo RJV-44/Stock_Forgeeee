@@ -70,9 +70,15 @@ namespace Stock_Forgeeee
                 return;
             }
 
-            if (IsStaff(role) &&
-                (path.IndexOf("/purchases/", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 path.IndexOf("/reports/", StringComparison.OrdinalIgnoreCase) >= 0))
+            if (path.IndexOf("/purchases/", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                !ReportAccessGuard.HasPurchasesAccess(context.Session))
+            {
+                context.Response.Redirect("~/Dashboard.aspx?denied=1", true);
+                return;
+            }
+
+            if (path.IndexOf("/reports/", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                !ReportAccessGuard.HasReportsAccess(context.Session))
             {
                 context.Response.Redirect("~/Dashboard.aspx?denied=1", true);
             }

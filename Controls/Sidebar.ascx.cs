@@ -1,5 +1,6 @@
 using System;
 using System.Web.UI;
+using Stock_Forgeeee.DataAccess;
 
 namespace Stock_Forgeeee.Controls
 {
@@ -9,11 +10,18 @@ namespace Stock_Forgeeee.Controls
         {
             get
             {
-                string role = Session["UserRole"] as string;
-                return string.Equals(role, "System Admin", StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(role, "Store Manager", StringComparison.OrdinalIgnoreCase);
+                return ReportAccessGuard.IsManagerOrAdmin(Session["UserRole"] as string);
             }
+        }
+
+        protected bool CanViewPurchases
+        {
+            get { return ReportAccessGuard.HasPurchasesAccess(Session); }
+        }
+
+        protected bool CanViewReports
+        {
+            get { return ReportAccessGuard.HasReportsAccess(Session); }
         }
 
         protected void Page_Load(object sender, EventArgs e)

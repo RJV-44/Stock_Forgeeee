@@ -252,24 +252,24 @@ The following items describe the work still needed for a complete project.
 
 **Priority: High**
 
-- [ ] Replace static dashboard values with database queries.
-- [ ] Show total products and active products.
-- [ ] Show total inventory value.
-- [ ] Show low-stock product count.
-- [ ] Show daily, monthly, and yearly sales totals.
-- [ ] Show purchase totals.
-- [ ] Show outstanding customer balances.
-- [ ] Show overdue or pending purchases.
-- [ ] Add recent sales and purchase activity.
-- [ ] Add live notification counts.
-- [ ] Implement inventory report filtering.
-- [ ] Implement purchase report filtering.
-- [ ] Implement sales report filtering.
-- [ ] Implement stock-valuation report calculations.
-- [ ] Add date-from and date-to filters.
-- [ ] Add category, supplier, customer, product, and status filters.
-- [ ] Add CSV/PDF/print export only after totals are verified.
-- [ ] Prevent reports from exposing data outside the user's authorized scope.
+- [x] Replace static dashboard values with database queries.
+- [x] Show total products and active products.
+- [x] Show total inventory value.
+- [x] Show low-stock product count.
+- [x] Show daily, monthly, and yearly sales totals.
+- [x] Show purchase totals.
+- [x] Show outstanding customer balances.
+- [x] Show overdue or pending purchases.
+- [x] Add recent sales and purchase activity.
+- [x] Add live notification counts.
+- [x] Implement inventory report filtering.
+- [x] Implement purchase report filtering.
+- [x] Implement sales report filtering.
+- [x] Implement stock-valuation report calculations.
+- [x] Add date-from and date-to filters.
+- [x] Add category, supplier, customer, product, and status filters.
+- [x] Add CSV/PDF/print export only after totals are verified.
+- [x] Prevent reports from exposing data outside the user's authorized scope.
 
 **Recommended acceptance criteria**
 

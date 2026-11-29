@@ -184,6 +184,7 @@
       <DependentUpon>ProductList.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
     </Compile>
+    <Compile Include="Models\AnalyticsModels.cs" />
     <Compile Include="Models\Brand.cs" />
     <Compile Include="Models\Category.cs" />
     <Compile Include="Models\Customer.cs" />
@@ -201,9 +202,11 @@
     <Compile Include="Models\StoreSettings.cs" />
     <Compile Include="Models\Supplier.cs" />
     <Compile Include="Models\User.cs" />
+    <Compile Include="DataAccess\AnalyticsRepository.cs" />
     <Compile Include="DataAccess\AppLogger.cs" />
     <Compile Include="DataAccess\BrandRepository.cs" />
     <Compile Include="DataAccess\CategoryRepository.cs" />
+    <Compile Include="DataAccess\CsvExportHelper.cs" />
     <Compile Include="DataAccess\CustomerRepository.cs" />
     <Compile Include="DataAccess\DatabaseService.cs" />
     <Compile Include="DataAccess\DataAccessException.cs" />
@@ -219,6 +222,7 @@
     <Compile Include="DataAccess\PurchaseItemRepository.cs" />
     <Compile Include="DataAccess\PurchaseReceiptRepository.cs" />
     <Compile Include="DataAccess\PurchaseRepository.cs" />
+    <Compile Include="DataAccess\ReportAccessGuard.cs" />
     <Compile Include="DataAccess\RolePermissionRepository.cs" />
     <Compile Include="DataAccess\SaleItemRepository.cs" />
     <Compile Include="DataAccess\SaleRepository.cs" />

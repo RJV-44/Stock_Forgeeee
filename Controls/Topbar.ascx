@@ -53,8 +53,11 @@
         </button>
 
         <!-- Notification Bell -->
-        <a href="<%= ResolveUrl("~/Notifications/Notifications.aspx") %>" class="topbar-icon-btn" style="width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; color: #4B5563; text-decoration: none; font-size: 17px; border-radius: 50%; transition: background 0.15s;" onmouseover="this.style.background='#F3F4F6'" onmouseout="this.style.background='transparent'" title="Notifications">
+        <a href="<%= ResolveUrl("~/Notifications/Notifications.aspx") %>" class="topbar-icon-btn" style="position: relative; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; color: #4B5563; text-decoration: none; font-size: 17px; border-radius: 50%; transition: background 0.15s;" onmouseover="this.style.background='#F3F4F6'" onmouseout="this.style.background='transparent'" title="Notifications">
             <i class="bi bi-bell"></i>
+            <% if (UnreadNotificationCount > 0) { %>
+            <span style="position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #DC2626; color: #FFFFFF; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; box-sizing: border-box;"><%= UnreadNotificationCount > 99 ? "99+" : UnreadNotificationCount.ToString() %></span>
+            <% } %>
         </a>
 
         <!-- Help / Support Icon -->

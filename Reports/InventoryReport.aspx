@@ -8,41 +8,42 @@
         <span style="color: #111827; font-weight: 600;">Inventory Report</span>
     </div>
 
-    <!-- Page Header (Matching Figma Screenshot 5) -->
-    <div class="sf-page-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;">
+    <!-- Page Header -->
+    <div class="sf-page-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
         <div>
             <h1 class="sf-page-title" style="font-size: 24px; font-weight: 700; color: #111827; margin: 0 0 4px 0;">Inventory Report</h1>
-            <div class="sf-page-subtitle" style="font-size: 13.5px; color: #6B7280;">Track inventory value and stock movement.</div>
+            <div class="sf-page-subtitle" style="font-size: 13.5px; color: #6B7280;">Track inventory value, stock levels, and reorder risk.</div>
         </div>
-        <div class="sf-header-actions">
-            <button type="button" class="btn-outline-action" style="display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; font-weight: 500; color: #374151; cursor: pointer;">
-                <i class="bi bi-download" style="font-size: 13px; color: #6B7280;"></i> Export <i class="bi bi-chevron-down" style="font-size: 10px; color: #6B7280; margin-left: 4px;"></i>
+        <div class="sf-header-actions" style="display: flex; gap: 10px;">
+            <asp:Button ID="btnExportCsv" runat="server" Text="Export CSV" OnClick="btnExportCsv_Click" CssClass="btn-outline-action" style="padding: 7px 14px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; font-weight: 500; color: #374151; cursor: pointer;" />
+            <button type="button" onclick="window.print()" class="btn-outline-action" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; font-weight: 500; color: #374151; cursor: pointer;">
+                <i class="bi bi-printer"></i> Print / PDF
             </button>
         </div>
     </div>
 
+    <asp:Panel ID="pnlAlert" runat="server" Visible="false" CssClass="val-alert val-alert-danger" style="margin-bottom: 18px;">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <asp:Label ID="lblAlertMessage" runat="server"></asp:Label>
+    </asp:Panel>
+
     <!-- Filter Bar -->
     <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 12px 18px; margin-bottom: 20px;">
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-            <select class="sf-select" style="padding: 7px 28px 7px 12px; font-size: 13px;">
-                <option selected>Status (All)</option>
-                <option>In Stock</option>
-                <option>Low Stock</option>
-                <option>Out of Stock</option>
-            </select>
-            <select class="sf-select" style="padding: 7px 28px 7px 12px; font-size: 13px;">
-                <option selected>Supplier (All)</option>
-                <option>ABC Hardware Suppliers</option>
-                <option>Patel Industrial Hardware</option>
-            </select>
-            <select class="sf-select" style="padding: 7px 28px 7px 12px; font-size: 13px;">
-                <option selected>Date Range (This Month)</option>
-                <option>Last Month</option>
-                <option>Year to Date</option>
-            </select>
-            <div style="margin-left: auto; display: flex; align-items: center; gap: 14px;">
-                <button type="button" style="background: transparent; border: none; font-size: 13px; color: #6B7280; cursor: pointer; padding: 6px 8px;">Clear</button>
-                <button type="button" style="padding: 8px 18px; background: #006C44; border: 1px solid #006C44; border-radius: 6px; font-size: 13px; font-weight: 600; color: #FFFFFF; cursor: pointer;">Apply Filters</button>
+            <asp:DropDownList ID="ddlCategory" runat="server" CssClass="sf-select" style="padding: 7px 28px 7px 12px; font-size: 13px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF;"></asp:DropDownList>
+            <asp:DropDownList ID="ddlSupplier" runat="server" CssClass="sf-select" style="padding: 7px 28px 7px 12px; font-size: 13px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF;"></asp:DropDownList>
+            <asp:DropDownList ID="ddlStatus" runat="server" CssClass="sf-select" style="padding: 7px 28px 7px 12px; font-size: 13px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF;">
+                <asp:ListItem Value="" Selected="True">Status (All)</asp:ListItem>
+                <asp:ListItem Value="In Stock">In Stock</asp:ListItem>
+                <asp:ListItem Value="Low Stock">Low Stock</asp:ListItem>
+                <asp:ListItem Value="Out of Stock">Out of Stock</asp:ListItem>
+            </asp:DropDownList>
+            <asp:TextBox ID="txtDateFrom" runat="server" TextMode="Date" title="Updated From" style="height: 36px; padding: 6px 10px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #374151;"></asp:TextBox>
+            <asp:TextBox ID="txtDateTo" runat="server" TextMode="Date" title="Updated To" style="height: 36px; padding: 6px 10px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #374151;"></asp:TextBox>
+
+            <div style="margin-left: auto; display: flex; align-items: center; gap: 10px;">
+                <asp:Button ID="btnClear" runat="server" Text="Clear" OnClick="btnClear_Click" style="background: transparent; border: none; font-size: 13px; color: #6B7280; cursor: pointer; padding: 6px 8px;" />
+                <asp:Button ID="btnApply" runat="server" Text="Apply Filters" OnClick="btnApply_Click" style="padding: 8px 18px; background: #006C44; border: 1px solid #006C44; border-radius: 6px; font-size: 13px; font-weight: 600; color: #FFFFFF; cursor: pointer;" />
             </div>
         </div>
     </div>
@@ -50,218 +51,101 @@
     <!-- 4 Metric Cards -->
     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px;">
         <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 18px 20px;">
-            <div style="text-transform: uppercase; font-size: 11px; font-weight: 700; color: #6B7280; letter-spacing: 0.3px;">Total Products</div>
-            <div style="font-size: 22px; font-weight: 700; color: #111827; margin-top: 8px; font-variant-numeric: tabular-nums;">486</div>
+            <div style="text-transform: uppercase; font-size: 11px; font-weight: 700; color: #6B7280;">Total Products</div>
+            <div style="font-size: 22px; font-weight: 700; color: #111827; margin-top: 8px;"><%= ReportData.TotalProducts.ToString("N0") %></div>
         </div>
 
         <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 18px 20px;">
-            <div style="text-transform: uppercase; font-size: 11px; font-weight: 700; color: #6B7280; letter-spacing: 0.3px;">Total Stock Units</div>
-            <div style="font-size: 22px; font-weight: 700; color: #111827; margin-top: 8px; font-variant-numeric: tabular-nums;">8,642</div>
+            <div style="text-transform: uppercase; font-size: 11px; font-weight: 700; color: #6B7280;">Total Stock Units</div>
+            <div style="font-size: 22px; font-weight: 700; color: #111827; margin-top: 8px;"><%= ReportData.TotalUnits.ToString("N0") %></div>
         </div>
 
         <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 18px 20px;">
-            <div style="text-transform: uppercase; font-size: 11px; font-weight: 700; color: #6B7280; letter-spacing: 0.3px;">Stock Value</div>
-            <div style="font-size: 22px; font-weight: 700; color: #006C44; margin-top: 8px; font-variant-numeric: tabular-nums;">₹24,68,300</div>
+            <div style="text-transform: uppercase; font-size: 11px; font-weight: 700; color: #6B7280;">Stock Value</div>
+            <div style="font-size: 22px; font-weight: 700; color: #006C44; margin-top: 8px;"><%: FormatCurrency(ReportData.TotalStockValue) %></div>
         </div>
 
         <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-left: 4px solid #DC2626; border-radius: 8px; padding: 18px 20px;">
-            <div style="text-transform: uppercase; font-size: 11px; font-weight: 700; color: #6B7280; letter-spacing: 0.3px;">Low Stock Items</div>
-            <div style="font-size: 22px; font-weight: 700; color: #DC2626; margin-top: 8px; font-variant-numeric: tabular-nums;">18</div>
+            <div style="text-transform: uppercase; font-size: 11px; font-weight: 700; color: #6B7280;">Low / Out Stock</div>
+            <div style="font-size: 22px; font-weight: 700; color: #DC2626; margin-top: 8px;"><%= (ReportData.LowStockCount + ReportData.OutOfStockCount).ToString("N0") %></div>
         </div>
     </div>
 
-    <!-- Middle 2 Cards: Chart & Status Breakdown -->
-    <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; margin-bottom: 24px;">
-        <!-- Left: Stock Movement Chart -->
-        <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                <div style="font-size: 14px; font-weight: 700; color: #111827;">Stock Movement</div>
-                <div style="display: flex; gap: 16px; font-size: 12px; color: #4B5563;">
-                    <span style="display: flex; align-items: center; gap: 6px;">
-                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #F87171;"></span> Low Stock (18)
-                    </span>
-                    <span style="display: flex; align-items: center; gap: 6px;">
-                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #DC2626;"></span> Out of Stock (56)
-                    </span>
+    <!-- Stock Status Breakdown Card -->
+    <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 20px; margin-bottom: 24px;">
+        <div style="font-size: 14px; font-weight: 700; color: #111827; margin-bottom: 16px;">Stock Status Breakdown</div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: #4B5563; margin-bottom: 4px;">
+                    <span>In Stock (<%= ReportData.InStockCount %>)</span>
+                    <strong style="color: #111827;"><%= GetStatusPercent(ReportData.InStockCount, ReportData.TotalProducts) %>%</strong>
+                </div>
+                <div style="height: 6px; background: #E5E7EB; border-radius: 3px; overflow: hidden;">
+                    <div style="width: <%= GetStatusPercent(ReportData.InStockCount, ReportData.TotalProducts) %>%; height: 100%; background: #16A34A;"></div>
                 </div>
             </div>
-
-            <!-- Bar Chart Representation -->
-            <div style="height: 140px; display: flex; align-items: flex-end; justify-content: space-around; padding: 0 20px; border-bottom: 1px solid #E5E7EB;">
-                <!-- W1 -->
-                <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
-                    <div style="display: flex; align-items: flex-end; gap: 4px; height: 110px;">
-                        <div style="width: 18px; height: 35px; background: #E2E8F0; border-radius: 2px;"></div>
-                        <div style="width: 18px; height: 75px; background: #3DA86F; border-radius: 2px;"></div>
-                    </div>
-                    <span style="font-size: 11px; color: #6B7280;">W1</span>
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: #4B5563; margin-bottom: 4px;">
+                    <span>Low Stock (<%= ReportData.LowStockCount %>)</span>
+                    <strong style="color: #B45309;"><%= GetStatusPercent(ReportData.LowStockCount, ReportData.TotalProducts) %>%</strong>
                 </div>
-                <!-- W2 -->
-                <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
-                    <div style="display: flex; align-items: flex-end; gap: 4px; height: 110px;">
-                        <div style="width: 18px; height: 25px; background: #E2E8F0; border-radius: 2px;"></div>
-                        <div style="width: 18px; height: 95px; background: #3DA86F; border-radius: 2px;"></div>
-                    </div>
-                    <span style="font-size: 11px; color: #6B7280;">W2</span>
-                </div>
-                <!-- W3 -->
-                <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
-                    <div style="display: flex; align-items: flex-end; gap: 4px; height: 110px;">
-                        <div style="width: 18px; height: 50px; background: #E2E8F0; border-radius: 2px;"></div>
-                        <div style="width: 18px; height: 45px; background: #3DA86F; border-radius: 2px;"></div>
-                    </div>
-                    <span style="font-size: 11px; color: #6B7280;">W3</span>
-                </div>
-                <!-- W4 -->
-                <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
-                    <div style="display: flex; align-items: flex-end; gap: 4px; height: 110px;">
-                        <div style="width: 18px; height: 20px; background: #E2E8F0; border-radius: 2px;"></div>
-                        <div style="width: 18px; height: 105px; background: #3DA86F; border-radius: 2px;"></div>
-                    </div>
-                    <span style="font-size: 11px; color: #6B7280;">W4</span>
+                <div style="height: 6px; background: #E5E7EB; border-radius: 3px; overflow: hidden;">
+                    <div style="width: <%= GetStatusPercent(ReportData.LowStockCount, ReportData.TotalProducts) %>%; height: 100%; background: #F59E0B;"></div>
                 </div>
             </div>
-        </div>
-
-        <!-- Right: Stock Status Breakdown Card -->
-        <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 20px; display: flex; flex-direction: column; justify-content: center;">
-            <div style="font-size: 14px; font-weight: 700; color: #111827; margin-bottom: 18px;">
-                Stock Status Breakdown
-            </div>
-
-            <div style="display: flex; flex-direction: column; gap: 14px;">
-                <div>
-                    <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: #4B5563; margin-bottom: 4px;">
-                        <span>In Stock</span>
-                        <strong style="color: #111827;">84%</strong>
-                    </div>
-                    <div style="height: 6px; background: #E5E7EB; border-radius: 3px; overflow: hidden;">
-                        <div style="width: 84%; height: 100%; background: #16A34A;"></div>
-                    </div>
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: #4B5563; margin-bottom: 4px;">
+                    <span>Out of Stock (<%= ReportData.OutOfStockCount %>)</span>
+                    <strong style="color: #DC2626;"><%= GetStatusPercent(ReportData.OutOfStockCount, ReportData.TotalProducts) %>%</strong>
                 </div>
-
-                <div>
-                    <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: #4B5563; margin-bottom: 4px;">
-                        <span>Out of Stock</span>
-                        <strong style="color: #111827;">12%</strong>
-                    </div>
-                    <div style="height: 6px; background: #E5E7EB; border-radius: 3px; overflow: hidden;">
-                        <div style="width: 12%; height: 100%; background: #CBD5E1;"></div>
-                    </div>
-                </div>
-
-                <div>
-                    <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: #4B5563; margin-bottom: 4px;">
-                        <span>Low Stock</span>
-                        <strong style="color: #DC2626;">4%</strong>
-                    </div>
-                    <div style="height: 6px; background: #E5E7EB; border-radius: 3px; overflow: hidden;">
-                        <div style="width: 4%; height: 100%; background: #DC2626;"></div>
-                    </div>
+                <div style="height: 6px; background: #E5E7EB; border-radius: 3px; overflow: hidden;">
+                    <div style="width: <%= GetStatusPercent(ReportData.OutOfStockCount, ReportData.TotalProducts) %>%; height: 100%; background: #DC2626;"></div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Inventory Table Card (Matching Figma Screenshot 5) -->
+    <!-- Inventory Table -->
     <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; margin-bottom: 24px; overflow: hidden;">
         <div style="overflow-x: auto;">
             <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
                 <thead>
-                    <tr style="background: #FAFAFA; border-bottom: 1px solid #E5E7EB; color: #6B7280; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px;">
-                        <th style="padding: 12px 20px; width: 32%;">CATEGORY</th>
-                        <th style="padding: 12px 14px; text-align: center; width: 14%;">STOCK</th>
-                        <th style="padding: 12px 14px; text-align: center; width: 14%;">REORDER</th>
-                        <th style="padding: 12px 16px; text-align: right; width: 18%;">VALUE (₹)</th>
-                        <th style="padding: 12px 16px; width: 14%;">STATUS</th>
-                        <th style="padding: 12px 16px; width: 4%; text-align: center;"></th>
+                    <tr style="background: #FAFAFA; border-bottom: 1px solid #E5E7EB; color: #6B7280; font-size: 11px; font-weight: 600; text-transform: uppercase;">
+                        <th style="padding: 12px 20px;">PRODUCT</th>
+                        <th style="padding: 12px 14px;">CATEGORY</th>
+                        <th style="padding: 12px 14px;">SUPPLIER</th>
+                        <th style="padding: 12px 14px; text-align: center;">STOCK</th>
+                        <th style="padding: 12px 14px; text-align: center;">REORDER</th>
+                        <th style="padding: 12px 16px; text-align: right;">VALUE (<%: CurrencySymbol %>)</th>
+                        <th style="padding: 12px 16px;">STATUS</th>
                     </tr>
                 </thead>
-                <tbody style="divide-y: 1px solid #E5E7EB;">
-                    <!-- Row 1: Power Tools In Stock -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 20px; font-weight: 500; color: #111827;">Power Tools</td>
-                        <td style="padding: 14px 14px; text-align: center; font-weight: 600; color: #111827;">24</td>
-                        <td style="padding: 14px 14px; text-align: center; color: #6B7280;">10</td>
-                        <td style="padding: 14px 16px; text-align: right; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums;">35,976.00</td>
-                        <td style="padding: 14px 16px;">
-                            <span style="display: inline-block; padding: 2px 8px; background: #EAF8EF; border-radius: 4px; font-size: 11px; font-weight: 600; color: #15803D;">
-                                In Stock
-                            </span>
-                        </td>
-                        <td style="padding: 14px 16px; text-align: center; color: #9CA3AF;"><i class="bi bi-three-dots" style="cursor: pointer;"></i></td>
-                    </tr>
-
-                    <!-- Row 2: Power Tools Low Stock -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 20px; font-weight: 500; color: #111827;">Power Tools</td>
-                        <td style="padding: 14px 14px; text-align: center; font-weight: 700; color: #DC2626;">4</td>
-                        <td style="padding: 14px 14px; text-align: center; color: #6B7280;">15</td>
-                        <td style="padding: 14px 16px; text-align: right; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums;">18,400.00</td>
-                        <td style="padding: 14px 16px;">
-                            <span style="display: inline-block; padding: 2px 8px; background: #FEF3C7; border-radius: 4px; font-size: 11px; font-weight: 600; color: #B45309;">
-                                Low Stock
-                            </span>
-                        </td>
-                        <td style="padding: 14px 16px; text-align: center; color: #9CA3AF;"><i class="bi bi-three-dots" style="cursor: pointer;"></i></td>
-                    </tr>
-
-                    <!-- Row 3: Power Tools Out of Stock -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 20px; font-weight: 500; color: #111827;">Power Tools</td>
-                        <td style="padding: 14px 14px; text-align: center; font-weight: 600; color: #6B7280;">0</td>
-                        <td style="padding: 14px 14px; text-align: center; color: #6B7280;">5</td>
-                        <td style="padding: 14px 16px; text-align: right; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums;">0.00</td>
-                        <td style="padding: 14px 16px;">
-                            <span style="display: inline-block; padding: 2px 8px; background: #F3F4F6; border-radius: 4px; font-size: 11px; font-weight: 600; color: #6B7280;">
-                                Out of Stock
-                            </span>
-                        </td>
-                        <td style="padding: 14px 16px; text-align: center; color: #9CA3AF;"><i class="bi bi-three-dots" style="cursor: pointer;"></i></td>
-                    </tr>
-
-                    <!-- Row 4: Fasteners In Stock -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 20px; font-weight: 500; color: #111827;">Fasteners</td>
-                        <td style="padding: 14px 14px; text-align: center; font-weight: 600; color: #111827;">1,250</td>
-                        <td style="padding: 14px 14px; text-align: center; color: #6B7280;">500</td>
-                        <td style="padding: 14px 16px; text-align: right; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums;">6,250.00</td>
-                        <td style="padding: 14px 16px;">
-                            <span style="display: inline-block; padding: 2px 8px; background: #EAF8EF; border-radius: 4px; font-size: 11px; font-weight: 600; color: #15803D;">
-                                In Stock
-                            </span>
-                        </td>
-                        <td style="padding: 14px 16px; text-align: center; color: #9CA3AF;"><i class="bi bi-three-dots" style="cursor: pointer;"></i></td>
-                    </tr>
-
-                    <!-- Row 5: PPE In Stock -->
-                    <tr>
-                        <td style="padding: 14px 20px; font-weight: 500; color: #111827;">PPE</td>
-                        <td style="padding: 14px 14px; text-align: center; font-weight: 600; color: #111827;">85</td>
-                        <td style="padding: 14px 14px; text-align: center; color: #6B7280;">20</td>
-                        <td style="padding: 14px 16px; text-align: right; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums;">12,750.00</td>
-                        <td style="padding: 14px 16px;">
-                            <span style="display: inline-block; padding: 2px 8px; background: #EAF8EF; border-radius: 4px; font-size: 11px; font-weight: 600; color: #15803D;">
-                                In Stock
-                            </span>
-                        </td>
-                        <td style="padding: 14px 16px; text-align: center; color: #9CA3AF;"><i class="bi bi-three-dots" style="cursor: pointer;"></i></td>
-                    </tr>
+                <tbody>
+                    <asp:Repeater ID="rptInventoryRows" runat="server">
+                        <ItemTemplate>
+                            <tr style="border-bottom: 1px solid #F3F4F6;">
+                                <td style="padding: 14px 20px;">
+                                    <div style="font-weight: 600; color: #111827;"><%# Server.HtmlEncode(Convert.ToString(Eval("ProductName"))) %></div>
+                                    <div style="font-size: 11.5px; color: #6B7280; font-family: monospace;"><%# Server.HtmlEncode(Convert.ToString(Eval("Sku"))) %></div>
+                                </td>
+                                <td style="padding: 14px 14px; color: #374151;"><%# Server.HtmlEncode(Convert.ToString(Eval("CategoryName"))) %></td>
+                                <td style="padding: 14px 14px; color: #374151;"><%# Server.HtmlEncode(Convert.ToString(Eval("SupplierName"))) %></td>
+                                <td style="padding: 14px 14px; text-align: center; font-weight: 600;"><%# Eval("QuantityInStock") %></td>
+                                <td style="padding: 14px 14px; text-align: center; color: #6B7280;"><%# Eval("ReorderLevel") %></td>
+                                <td style="padding: 14px 16px; text-align: right; font-weight: 600;"><%# ((decimal)Eval("StockValue")).ToString("#,##0.00", new System.Globalization.CultureInfo("en-IN")) %></td>
+                                <td style="padding: 14px 16px;">
+                                    <span style='display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; background: <%# Convert.ToString(Eval("StockStatus")) == "In Stock" ? "#EAF8EF" : (Convert.ToString(Eval("StockStatus")) == "Low Stock" ? "#FEF3C7" : "#FEE2E2") %>; color: <%# Convert.ToString(Eval("StockStatus")) == "In Stock" ? "#15803D" : (Convert.ToString(Eval("StockStatus")) == "Low Stock" ? "#B45309" : "#DC2626") %>;'>
+                                        <%# Server.HtmlEncode(Convert.ToString(Eval("StockStatus"))) %>
+                                    </span>
+                                </td>
+                            </tr>
+                        </ItemTemplate>
+                    </asp:Repeater>
                 </tbody>
             </table>
-        </div>
-
-        <!-- Table Footer Pagination -->
-        <div style="padding: 14px 20px; border-top: 1px solid #E5E7EB; display: flex; justify-content: flex-end; align-items: center; font-size: 13px; color: #6B7280;">
-            <div style="display: flex; gap: 4px; align-items: center;">
-                <button type="button" style="padding: 5px 10px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF; font-size: 12.5px; color: #4B5563; cursor: pointer;">Previous</button>
-                <button type="button" style="padding: 5px 12px; border: 1px solid #006C44; border-radius: 6px; background: #006C44; font-size: 12.5px; font-weight: 600; color: #FFFFFF; cursor: pointer;">1</button>
-                <button type="button" style="padding: 5px 12px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF; font-size: 12.5px; color: #4B5563; cursor: pointer;">2</button>
-                <button type="button" style="padding: 5px 12px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF; font-size: 12.5px; color: #4B5563; cursor: pointer;">3</button>
-                <span style="padding: 0 4px; color: #9CA3AF;">...</span>
-                <button type="button" style="padding: 5px 12px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF; font-size: 12.5px; color: #4B5563; cursor: pointer;">90</button>
-                <button type="button" style="padding: 5px 10px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF; font-size: 12.5px; color: #4B5563; cursor: pointer;">Next</button>
-            </div>
+            <asp:Panel ID="pnlNoData" runat="server" Visible="false" style="padding: 28px; text-align: center; color: #6B7280; font-size: 13px;">
+                No inventory items match the selected filters.
+            </asp:Panel>
         </div>
     </div>
 </asp:Content>
