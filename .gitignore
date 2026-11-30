@@ -1,8 +1,10 @@
 .vs/
 bin/
 obj/
+packages/
 *.user
 *.suo
+packages/
 *.userosset
 /.agents/
 skills-lock.json
