@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- StockForge Database Schema & Setup Script
 -- Database: StockForgeDatabse
 -- Description: Comprehensive database schema with proper data types, primary keys,

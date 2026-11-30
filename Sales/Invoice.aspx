@@ -5,7 +5,7 @@
 <head runat="server">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Invoice SO-2026-0125 - StockForge Hardware</title>
+    <title><asp:Literal ID="litPageTitle" runat="server" Text="Invoice - StockForge" /></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -75,35 +75,33 @@
 </head>
 <body>
     <form id="form1" runat="server">
-        <!-- Top Toolbar (Matching Image 2 / Figma) -->
+        <!-- Top Toolbar -->
         <div class="doc-toolbar">
-            <a href="<%= ResolveUrl("~/Sales/SalesList.aspx") %>" style="color: #374151; font-size: 13.5px; font-weight: 600; text-decoration: none; display: flex; align-items: center; gap: 8px;">
-                <i class="bi bi-arrow-left"></i> Back to Sale
+            <a href="<%= BackToSaleUrl %>" style="color: #374151; font-size: 13.5px; font-weight: 600; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+                <i class="bi bi-arrow-left"></i> Back to Sale Details
             </a>
 
-            <div style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #4B5563;">
-                <span style="font-weight: 600;">FORMAT:</span>
-                <select class="sf-select" style="height: 32px; padding: 4px 24px 4px 10px; font-size: 12px; border-radius: 4px;">
-                    <option selected>A4 Portrait</option>
-                    <option>A4 Landscape</option>
-                    <option>Thermal Receipt</option>
-                </select>
-            </div>
-
             <div style="display: flex; align-items: center; gap: 10px;">
-                <button type="button" class="btn-outline-action" onclick="window.print()" style="background: #ffffff; color: #374151; border: 1px solid #D1D5DB; border-radius: 6px; padding: 7px 16px; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                <a href="<%= ResolveUrl("~/Sales/Invoice.aspx?id=" + Request.QueryString["id"] + "&download=pdf") %>" style="background: #ffffff; color: #374151; border: 1px solid #D1D5DB; border-radius: 6px; padding: 7px 16px; font-size: 13px; font-weight: 500; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
                     <i class="bi bi-download"></i> Download PDF
-                </button>
-                <button type="button" class="btn-success-dark" onclick="window.print()" style="background: #005C3B; color: #ffffff; border: none; border-radius: 6px; padding: 8px 18px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                    <i class="bi bi-printer"></i> Print Document
+                </a>
+                <button type="button" onclick="window.print()" style="background: #005C3B; color: #ffffff; border: none; border-radius: 6px; padding: 8px 18px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                    <i class="bi bi-printer"></i> Print Invoice
                 </button>
             </div>
         </div>
 
-        <!-- Centered Invoice Sheet Container (Matching Image 2) -->
-        <div class="doc-sheet">
+        <asp:Panel ID="pnlNotFound" runat="server" Visible="false" style="max-width: 600px; margin: 60px auto; padding: 30px; background: #ffffff; border: 1px solid #E5E7EB; border-radius: 8px; text-align: center;">
+            <i class="bi bi-exclamation-circle" style="font-size: 40px; color: #DC2626;"></i>
+            <h2 style="margin: 12px 0 6px 0; font-size: 20px; color: #111827;">Invoice Not Found</h2>
+            <p style="color: #6B7280; font-size: 14px; margin-bottom: 20px;">The requested invoice or sale order could not be located in the database.</p>
+            <a href="<%= ResolveUrl("~/Sales/SalesList.aspx") %>" style="padding: 8px 18px; background: #006C44; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 13px; font-weight: 600;">Return to Sales List</a>
+        </asp:Panel>
+
+        <!-- Centered Invoice Sheet Container -->
+        <asp:Panel ID="pnlInvoiceSheet" runat="server" CssClass="doc-sheet">
             <!-- Header Section -->
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 24px; border-bottom: 1px solid #E5E7EB; margin-bottom: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 24px; border-bottom: 1px solid #E5E7EB; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
                 <!-- Left: Logo & Company Address -->
                 <div style="display: flex; align-items: flex-start; gap: 14px;">
                     <div style="width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
@@ -118,35 +116,74 @@
                         </svg>
                     </div>
                     <div>
-                        <div style="font-size: 20px; font-weight: 700; color: #111827; letter-spacing: -0.3px;">StockForge Hardware</div>
-                        <div style="font-size: 12.5px; color: #4B5563; margin-top: 3px;">123 Industrial Estate, Phase 4</div>
-                        <div style="font-size: 12.5px; color: #4B5563;">Ahmedabad, Gujarat 380015</div>
-                        <div style="font-size: 12.5px; color: #4B5563;">GSTIN: 24AAACC1206D1Z0</div>
+                        <div style="font-size: 20px; font-weight: 700; color: #111827; letter-spacing: -0.3px;">
+                            <asp:Literal ID="litStoreName" runat="server" Text="StockForge Hardware" />
+                        </div>
+                        <div style="font-size: 12.5px; color: #4B5563; margin-top: 3px;">
+                            <asp:Literal ID="litStoreAddress" runat="server" />
+                        </div>
+                        <div style="font-size: 12.5px; color: #4B5563;">
+                            GSTIN: <asp:Literal ID="litStoreGstin" runat="server" />
+                        </div>
+                        <div style="font-size: 12px; color: #6B7280; margin-top: 2px;">
+                            <asp:Literal ID="litStoreContact" runat="server" />
+                        </div>
                     </div>
                 </div>
 
                 <!-- Right: Invoice Title, Badge & Meta -->
                 <div style="text-align: right;">
-                    <div style="font-size: 26px; font-weight: 800; color: #111827; letter-spacing: 0.5px; line-height: 1;">INVOICE</div>
-                    <div style="margin: 4px 0 8px;">
-                        <span class="sf-pill sf-pill-success" style="font-size: 11px; font-weight: 700; padding: 2px 10px; background: #EAF8EF; color: #15803D; border-radius: 4px; display: inline-block;">PAID</span>
+                    <div style="font-size: 26px; font-weight: 800; color: #111827; letter-spacing: 0.5px; line-height: 1;">TAX INVOICE</div>
+                    <div style="margin: 6px 0 8px;">
+                        <span style="font-size: 11px; font-weight: 700; padding: 2px 10px; background: #EAF8EF; color: #15803D; border-radius: 4px; display: inline-block;">
+                            <asp:Literal ID="litPaymentStatus" runat="server" Text="PAID" />
+                        </span>
                     </div>
-                    <div style="font-size: 13px; color: #4B5563; margin-top: 2px;"><strong>INVOICE:</strong> SO-2026-0125</div>
-                    <div style="font-size: 13px; color: #4B5563;"><strong>DATE:</strong> 17/08/2026</div>
-                    <div style="font-size: 13px; color: #4B5563;"><strong>DUE DATE:</strong> Receipt</div>
+                    <div style="font-size: 13px; color: #4B5563; margin-top: 2px;">
+                        <strong>INVOICE:</strong> <asp:Literal ID="litInvoiceNumber" runat="server" />
+                    </div>
+                    <div style="font-size: 13px; color: #4B5563;">
+                        <strong>DATE:</strong> <asp:Literal ID="litSaleDate" runat="server" />
+                    </div>
+                    <div style="font-size: 13px; color: #4B5563;">
+                        <strong>STATUS:</strong> <asp:Literal ID="litOrderStatus" runat="server" />
+                    </div>
                 </div>
             </div>
 
-            <!-- Billed To Section -->
-            <div style="margin-bottom: 24px;">
-                <div style="font-size: 11px; font-weight: 700; color: #6B7280; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">BILLED TO</div>
-                <div style="font-size: 14.5px; font-weight: 700; color: #111827;">Apex Construction Services</div>
-                <div style="font-size: 12.5px; color: #4B5563; margin-top: 2px;">45 Builder's Plaza, Ring Road</div>
-                <div style="font-size: 12.5px; color: #4B5563;">Surat, Gujarat 395003</div>
-                <div style="font-size: 12.5px; color: #4B5563;">Attn: Rajesh Kumar</div>
+            <!-- Customer & Delivery Section -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px;">
+                <div>
+                    <div style="font-size: 11px; font-weight: 700; color: #6B7280; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">BILLED TO</div>
+                    <div style="font-size: 14.5px; font-weight: 700; color: #111827;">
+                        <asp:Literal ID="litCustomerName" runat="server" />
+                    </div>
+                    <div style="font-size: 12.5px; color: #4B5563; margin-top: 2px;">
+                        <asp:Literal ID="litCustomerCompany" runat="server" />
+                    </div>
+                    <div style="font-size: 12.5px; color: #4B5563;">
+                        <asp:Literal ID="litCustomerAddress" runat="server" />
+                    </div>
+                    <div style="font-size: 12.5px; color: #4B5563;">
+                        Phone: <asp:Literal ID="litCustomerPhone" runat="server" /> • Email: <asp:Literal ID="litCustomerEmail" runat="server" />
+                    </div>
+                    <div style="font-size: 12.5px; color: #4B5563;">
+                        GSTIN: <asp:Literal ID="litCustomerGstin" runat="server" />
+                    </div>
+                </div>
+
+                <div>
+                    <div style="font-size: 11px; font-weight: 700; color: #6B7280; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">DELIVERY ADDRESS</div>
+                    <div style="font-size: 13px; color: #374151; line-height: 1.5;">
+                        <asp:Literal ID="litDeliveryAddress" runat="server" />
+                    </div>
+                    <div style="margin-top: 10px; font-size: 12.5px; color: #4B5563;">
+                        <strong>Payment Method:</strong> <asp:Literal ID="litPaymentMethod" runat="server" />
+                    </div>
+                </div>
             </div>
 
-            <!-- Line Items Table (Matching Image 2) -->
+            <!-- Line Items Table -->
             <table class="invoice-table">
                 <thead>
                     <tr>
@@ -154,113 +191,99 @@
                         <th style="width: 42%;">PRODUCT & DESCRIPTION</th>
                         <th style="width: 12%;">HSN/SAC</th>
                         <th style="width: 8%; text-align: center;">QTY</th>
-                        <th style="width: 12%; text-align: right;">RATE (₹)</th>
+                        <th style="width: 12%; text-align: right;">RATE</th>
                         <th style="width: 9%; text-align: right;">TAX</th>
-                        <th style="width: 12%; text-align: right;">TOTAL (₹)</th>
+                        <th style="width: 12%; text-align: right;">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
-                        <td style="color: #6B7280;">01</td>
-                        <td>
-                            <div style="font-weight: 600; color: #111827;">Heavy Duty Makita Drill</div>
-                            <div style="font-size: 11.5px; color: #6B7280; margin-top: 2px;">SKU: MK-HD-850 | 18V Cordless, 2 Batteries included</div>
-                        </td>
-                        <td style="color: #6B7280;">8467</td>
-                        <td style="text-align: center; font-weight: 600; color: #111827;">2</td>
-                        <td style="text-align: right;">14,500.00</td>
-                        <td style="text-align: right; color: #6B7280;">18%</td>
-                        <td style="text-align: right; font-weight: 600; color: #111827;">34,220.00</td>
-                    </tr>
-                    <tr>
-                        <td style="color: #6B7280;">02</td>
-                        <td>
-                            <div style="font-weight: 600; color: #111827;">Bosch Angle Grinder 4"</div>
-                            <div style="font-size: 11.5px; color: #6B7280; margin-top: 2px;">SKU: BS-AG-400</div>
-                        </td>
-                        <td style="color: #6B7280;">8467</td>
-                        <td style="text-align: center; font-weight: 600; color: #111827;">5</td>
-                        <td style="text-align: right;">2,200.00</td>
-                        <td style="text-align: right; color: #6B7280;">18%</td>
-                        <td style="text-align: right; font-weight: 600; color: #111827;">12,980.00</td>
-                    </tr>
-                    <tr>
-                        <td style="color: #6B7280;">03</td>
-                        <td>
-                            <div style="font-weight: 600; color: #111827;">Stanley Tool Set (150 Pcs)</div>
-                            <div style="font-size: 11.5px; color: #6B7280; margin-top: 2px;">SKU: ST-TS-150</div>
-                        </td>
-                        <td style="color: #6B7280;">8206</td>
-                        <td style="text-align: center; font-weight: 600; color: #111827;">1</td>
-                        <td style="text-align: right;">8,500.00</td>
-                        <td style="text-align: right; color: #6B7280;">18%</td>
-                        <td style="text-align: right; font-weight: 600; color: #111827;">10,030.00</td>
-                    </tr>
+                    <asp:Repeater ID="rptInvoiceItems" runat="server">
+                        <ItemTemplate>
+                            <tr>
+                                <td style="color: #6B7280;"><%# Container.ItemIndex + 1 %></td>
+                                <td>
+                                    <div style="font-weight: 600; color: #111827;">
+                                        <%# Server.HtmlEncode(Convert.ToString(Eval("ProductName"))) %>
+                                    </div>
+                                    <div style="font-size: 11.5px; color: #6B7280; margin-top: 2px;">
+                                        SKU: <%# Server.HtmlEncode(Convert.ToString(Eval("Sku"))) %>
+                                    </div>
+                                </td>
+                                <td style="color: #6B7280;">
+                                    <%# Server.HtmlEncode(Convert.ToString(Eval("HsnSacCode") ?? "-")) %>
+                                </td>
+                                <td style="text-align: center; font-weight: 600; color: #111827;">
+                                    <%# Eval("Quantity") %> <%# Server.HtmlEncode(Convert.ToString(Eval("UnitOfMeasure") ?? "")) %>
+                                </td>
+                                <td style="text-align: right;">
+                                    <%# FormatMoney(Eval("UnitPrice")) %>
+                                </td>
+                                <td style="text-align: right; color: #6B7280;">
+                                    <%# Convert.ToDecimal(Eval("TaxRate")).ToString("0.##") %>%
+                                </td>
+                                <td style="text-align: right; font-weight: 600; color: #111827;">
+                                    <%# FormatMoney(Eval("TotalAmount")) %>
+                                </td>
+                            </tr>
+                        </ItemTemplate>
+                    </asp:Repeater>
                 </tbody>
             </table>
 
-            <!-- Bottom Financial & Payment Summary Grid (Matching Image 2) -->
+            <!-- Bottom Summary Grid -->
             <div style="display: grid; grid-template-columns: 1.25fr 1fr; gap: 32px; margin-bottom: 28px;">
-                <!-- Left: Payment Summary & Terms Box -->
+                <!-- Left: Terms & Notes -->
                 <div>
                     <div style="border: 1px solid #E5E7EB; border-radius: 6px; padding: 16px; margin-bottom: 16px;">
-                        <div style="font-size: 11px; font-weight: 700; color: #6B7280; text-transform: uppercase; margin-bottom: 8px;">PAYMENT SUMMARY</div>
-                        <div style="display: flex; align-items: center; gap: 6px; color: #15803D; font-weight: 600; font-size: 13px; margin-bottom: 8px;">
-                            <i class="bi bi-check-circle-fill"></i> Payment Complete
-                        </div>
-                        <div style="font-size: 12.5px; color: #4B5563; margin-bottom: 2px;"><strong>Method:</strong> UPI (Google Pay)</div>
-                        <div style="font-size: 12.5px; color: #4B5563; margin-bottom: 2px;"><strong>Txn ID:</strong> UPI84938472910</div>
-                        <div style="font-size: 12.5px; color: #4B5563;"><strong>Date:</strong> 17/08/2026 14:32 IST</div>
-                    </div>
-
-                    <div style="border: 1px solid #E5E7EB; border-radius: 6px; padding: 16px;">
                         <div style="font-size: 11px; font-weight: 700; color: #6B7280; text-transform: uppercase; margin-bottom: 6px;">TERMS & NOTES</div>
                         <div style="font-size: 12px; color: #4B5563; line-height: 1.6;">
-                            Goods once sold cannot be returned.<br />
-                            Warranty claims as per manufacturer terms.<br />
-                            Thank you for your business.
+                            <asp:Literal ID="litNotes" runat="server" />
                         </div>
+                    </div>
+                    <div style="font-size: 12px; color: #6B7280;">
+                        Issued by: <strong><asp:Literal ID="litCashierName" runat="server" /></strong>
                     </div>
                 </div>
 
                 <!-- Right: Financial Breakdown Card -->
                 <div>
-                    <div style="background: #ffffff; border: 1px solid #E5E7EB; border-radius: 6px; padding: 16px;">
+                    <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 6px; padding: 16px;">
                         <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #4B5563;">
                             <span>Subtotal</span>
-                            <strong style="color: #111827;">₹ 48,500.00</strong>
+                            <strong style="color: #111827;"><asp:Literal ID="litSubTotal" runat="server" /></strong>
                         </div>
                         <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #DC2626;">
-                            <span>Discount (5%)</span>
-                            <strong>- ₹ 2,425.00</strong>
+                            <span>Discount</span>
+                            <strong><asp:Literal ID="litDiscount" runat="server" /></strong>
                         </div>
                         <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #4B5563;">
-                            <span>CGST (9%)</span>
-                            <strong style="color: #111827;">₹ 4,146.75</strong>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #4B5563;">
-                            <span>SGST (9%)</span>
-                            <strong style="color: #111827;">₹ 4,146.75</strong>
+                            <span>GST (Tax)</span>
+                            <strong style="color: #111827;"><asp:Literal ID="litTax" runat="server" /></strong>
                         </div>
                         <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0 10px; border-top: 1px solid #E5E7EB; margin-top: 8px;">
                             <span style="font-size: 14.5px; font-weight: 700; color: #111827;">Grand Total</span>
-                            <span style="font-size: 20px; font-weight: 800; color: #006C44;">₹ 54,368.50</span>
+                            <span style="font-size: 20px; font-weight: 800; color: #006C44;"><asp:Literal ID="litGrandTotal" runat="server" /></span>
                         </div>
-                        <div style="background: #EAF8EF; border-radius: 4px; padding: 9px; text-align: center; color: #15803D; font-size: 11.5px; font-weight: 700; letter-spacing: 0.5px; margin-top: 6px;">
-                            AMOUNT RECEIVED IN FULL
+                        <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #15803D;">
+                            <span>Paid Amount</span>
+                            <strong><asp:Literal ID="litPaidAmount" runat="server" /></strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #DC2626;">
+                            <span>Balance Due</span>
+                            <strong><asp:Literal ID="litBalanceDue" runat="server" /></strong>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Footer Section (Matching Image 2) -->
+            <!-- Footer Section -->
             <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #E5E7EB; padding-top: 16px; font-size: 11.5px; color: #9CA3AF;">
-                <div>Generated on 17/08/2026 14:35 IST</div>
+                <div>Generated on <%= DateTime.Now.ToString("dd/MM/yyyy HH:mm") %></div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                     <i class="bi bi-file-earmark-text"></i> Powered by StockForge
                 </div>
             </div>
-        </div>
+        </asp:Panel>
     </form>
 </body>
 </html>

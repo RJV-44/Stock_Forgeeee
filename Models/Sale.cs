@@ -25,6 +25,12 @@ namespace Stock_Forgeeee.Models
         // Joined display fields
         public string CustomerName { get; set; }
         public string CreatedByName { get; set; }
+        public int ItemCount { get; set; }
+        public decimal PaidAmount { get; set; }
+        public decimal BalanceDue
+        {
+            get { return TotalAmount > PaidAmount ? TotalAmount - PaidAmount : 0m; }
+        }
         public IList<SaleItem> Items { get; set; } = new List<SaleItem>();
         public IList<InvoicePayment> Payments { get; set; } = new List<InvoicePayment>();
     }

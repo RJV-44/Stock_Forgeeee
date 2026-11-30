@@ -1,328 +1,226 @@
-<%@ Page Title="Sales" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="SalesList.aspx.cs" Inherits="Stock_Forgeeee.Sales.SalesList" %>
+﻿<%@ Page Title="Sales" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="SalesList.aspx.cs" Inherits="Stock_Forgeeee.Sales.SalesList" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
-    <!-- Breadcrumb (Optional/Subtle) -->
-    <div class="sf-breadcrumb" style="display: none;">
-        <a href="<%= ResolveUrl("~/Dashboard.aspx") %>">Dashboard</a>
-        <i class="bi bi-chevron-right" style="font-size: 10px;"></i>
-        <span class="active">Sales</span>
+    <!-- Breadcrumb -->
+    <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #6B7280; margin-bottom: 12px;">
+        <a href="<%= ResolveUrl("~/Dashboard.aspx") %>" style="color: #6B7280; text-decoration: none;">Dashboard</a>
+        <i class="bi bi-chevron-right" style="font-size: 10px; color: #9CA3AF;"></i>
+        <span style="color: #111827; font-weight: 500;">Sales</span>
     </div>
 
-    <!-- Page Header (Matching Image 5 / Figma Sales) -->
-    <div class="sf-page-header">
+    <!-- Page Header -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; flex-wrap: wrap; gap: 12px;">
         <div>
-            <h1 class="sf-page-title" style="font-size: 24px; font-weight: 700; color: #111827;">Sales</h1>
-            <div class="sf-page-subtitle" style="font-size: 13px; color: #6B7280; margin-top: 4px;">
-                Manage customer sales and track completed transactions.
-            </div>
+            <h1 style="font-size: 24px; font-weight: 700; color: #111827; margin: 0 0 4px 0;">Sales</h1>
+            <div style="font-size: 13px; color: #6B7280;">Manage customer sales, track invoices, payments, and completed orders.</div>
         </div>
-        <div class="sf-header-actions">
-            <a href="<%= ResolveUrl("~/Sales/NewSale.aspx") %>" class="btn-primary-action" style="background: #3DA86F; font-weight: 600; padding: 9px 18px; border-radius: 6px;">
-                <i class="bi bi-plus-lg"></i> New Sale
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <asp:Button ID="btnExportCsv" runat="server" Text="Export CSV" OnClick="btnExportCsv_Click" CausesValidation="false"
+                style="padding: 8px 16px; background: #FFFFFF; border: 1px solid #D1D5DB; color: #374151; font-size: 13px; font-weight: 600; border-radius: 6px; cursor: pointer;" />
+            <a href="<%= ResolveUrl("~/Sales/NewSale.aspx") %>" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; background: #006C44; color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none;">
+                <i class="bi bi-plus-lg"></i>
+                <span>New Sale</span>
             </a>
         </div>
     </div>
 
-    <!-- 4 Top Metric KPI Cards (Matching Image 5) -->
-    <div class="sf-kpi-grid" style="grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
-        <!-- Card 1: TOTAL SALES -->
-        <div class="sf-kpi-card" style="padding: 18px 20px; background: #ffffff; border: 1px solid #E5E7EB; border-radius: 10px;">
-            <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px;">TOTAL SALES</div>
-            <div style="font-size: 24px; font-weight: 700; color: #111827; margin-top: 8px;">₹12,85,400.00</div>
-        </div>
+    <asp:Panel ID="pnlAlert" runat="server" Visible="false" style="background: #FEE2E2; border: 1px solid #FCA5A5; color: #991B1B; padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 13px;">
+        <asp:Label ID="lblAlertMessage" runat="server" />
+    </asp:Panel>
 
-        <!-- Card 2: TODAY'S SALES -->
-        <div class="sf-kpi-card" style="padding: 18px 20px; background: #ffffff; border: 1px solid #E5E7EB; border-radius: 10px;">
-            <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px;">TODAY'S SALES</div>
-            <div style="display: flex; align-items: baseline; gap: 8px; margin-top: 8px;">
-                <span style="font-size: 24px; font-weight: 700; color: #111827;">₹48,750.00</span>
-                <span class="sf-pill sf-pill-success" style="font-size: 11px; font-weight: 600; padding: 2px 7px; background: #EAF8EF; color: #15803D;">
-                    <i class="bi bi-arrow-up-right" style="font-size: 10px;"></i> +2.4%
-                </span>
+    <!-- 4 Top Metric KPI Cards -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
+        <div style="padding: 18px 20px; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 10px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px;">TOTAL SALES</div>
+                <div style="font-size: 24px; font-weight: 700; color: #111827; margin-top: 6px; line-height: 1.2;">
+                    <asp:Literal ID="litTotalSales" runat="server" Text="₹0.00" />
+                </div>
+            </div>
+            <div style="width: 44px; height: 44px; border-radius: 50%; background: #EAF8EF; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <i class="bi bi-wallet2" style="font-size: 20px; color: #15803D;"></i>
             </div>
         </div>
 
-        <!-- Card 3: PENDING ORDERS -->
-        <div class="sf-kpi-card" style="padding: 18px 20px; background: #ffffff; border: 1px solid #E5E7EB; border-radius: 10px;">
-            <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px;">PENDING ORDERS</div>
-            <div style="font-size: 24px; font-weight: 700; color: #111827; margin-top: 8px;">8</div>
+        <div style="padding: 18px 20px; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 10px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px;">TODAY'S SALES</div>
+                <div style="font-size: 24px; font-weight: 700; color: #111827; margin-top: 6px; line-height: 1.2;">
+                    <asp:Literal ID="litTodaySales" runat="server" Text="₹0.00" />
+                </div>
+            </div>
+            <div style="width: 44px; height: 44px; border-radius: 50%; background: #EAF8EF; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <i class="bi bi-graph-up-arrow" style="font-size: 20px; color: #15803D;"></i>
+            </div>
         </div>
 
-        <!-- Card 4: COMPLETED (30D) -->
-        <div class="sf-kpi-card" style="padding: 18px 20px; background: #ffffff; border: 1px solid #E5E7EB; border-radius: 10px;">
-            <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px;">COMPLETED (30D)</div>
-            <div style="font-size: 24px; font-weight: 700; color: #111827; margin-top: 8px;">124</div>
+        <div style="padding: 18px 20px; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 10px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px;">PENDING ORDERS</div>
+                <div style="font-size: 24px; font-weight: 700; color: #111827; margin-top: 6px; line-height: 1.2;">
+                    <asp:Literal ID="litPendingOrders" runat="server" Text="0" />
+                </div>
+            </div>
+            <div style="width: 44px; height: 44px; border-radius: 50%; background: #FEF3C7; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <i class="bi bi-clock-history" style="font-size: 20px; color: #B45309;"></i>
+            </div>
+        </div>
+
+        <div style="padding: 18px 20px; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 10px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <div style="font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px;">COMPLETED (30D)</div>
+                <div style="font-size: 24px; font-weight: 700; color: #111827; margin-top: 6px; line-height: 1.2;">
+                    <asp:Literal ID="litCompleted30d" runat="server" Text="0" />
+                </div>
+            </div>
+            <div style="width: 44px; height: 44px; border-radius: 50%; background: #EAF8EF; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <i class="bi bi-check2-circle" style="font-size: 20px; color: #15803D;"></i>
+            </div>
         </div>
     </div>
 
-    <!-- Sales Table Card Container (Matching Image 5) -->
-    <div class="sf-table-card" style="background: #ffffff; border: 1px solid #E5E7EB; border-radius: 10px; overflow: hidden; margin-bottom: 24px;">
-        
+    <!-- Sales Table Card Container -->
+    <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 10px; overflow: hidden; margin-bottom: 24px;">
         <!-- Filter Toolbar -->
-        <div class="sf-filter-row" style="padding: 14px 20px; border-bottom: 1px solid #E5E7EB; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #ffffff;">
-            <!-- Search Input -->
-            <div class="sf-search-wrap" style="position: relative; flex: 1; min-width: 280px;">
+        <div style="padding: 14px 20px; border-bottom: 1px solid #E5E7EB; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #FFFFFF;">
+            <div style="position: relative; flex: 1; min-width: 260px;">
                 <i class="bi bi-search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #9CA3AF; font-size: 13.5px;"></i>
-                <input type="text" id="salesSearchInput" placeholder="Search sale number, customer or product..." style="width: 100%; height: 38px; padding: 6px 12px 6px 36px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #111827; outline: none; background: #ffffff;" />
+                <asp:TextBox ID="txtSearch" runat="server" placeholder="Search sale invoice, customer, or product..."
+                    style="width: 100%; height: 38px; padding: 6px 12px 6px 36px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #111827; outline: none; box-sizing: border-box;" />
             </div>
 
-            <!-- Status Filter -->
-            <select class="sf-select" id="salesStatusSelect" style="height: 38px; padding: 6px 28px 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #374151;">
-                <option value="">Status: All</option>
-                <option value="Completed">Completed</option>
-                <option value="Pending">Pending</option>
-                <option value="Draft">Draft</option>
-                <option value="Cancelled">Cancelled</option>
-            </select>
+            <asp:DropDownList ID="ddlStatus" runat="server" AutoPostBack="true" OnSelectedIndexChanged="FilterChanged"
+                style="height: 38px; padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #374151;">
+                <asp:ListItem Value="">Status: All</asp:ListItem>
+                <asp:ListItem Value="Completed">Completed</asp:ListItem>
+                <asp:ListItem Value="Pending">Pending</asp:ListItem>
+                <asp:ListItem Value="Draft">Draft</asp:ListItem>
+                <asp:ListItem Value="Processing">Processing</asp:ListItem>
+                <asp:ListItem Value="Cancelled">Cancelled</asp:ListItem>
+            </asp:DropDownList>
 
-            <!-- Date Range Filter -->
-            <select class="sf-select" id="salesDateSelect" style="height: 38px; padding: 6px 28px 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #374151;">
-                <option value="30">Last 30 Days</option>
-                <option value="7">Last 7 Days</option>
-                <option value="90">Last 90 Days</option>
-                <option value="all">All Time</option>
-            </select>
+            <asp:DropDownList ID="ddlPayment" runat="server" AutoPostBack="true" OnSelectedIndexChanged="FilterChanged"
+                style="height: 38px; padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #374151;">
+                <asp:ListItem Value="">Payment: All</asp:ListItem>
+                <asp:ListItem Value="Paid">Paid</asp:ListItem>
+                <asp:ListItem Value="Partial">Partial</asp:ListItem>
+                <asp:ListItem Value="Unpaid">Unpaid</asp:ListItem>
+            </asp:DropDownList>
 
-            <!-- Payment Filter -->
-            <select class="sf-select" id="salesPaymentSelect" style="height: 38px; padding: 6px 28px 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #374151;">
-                <option value="">Payment: All</option>
-                <option value="Paid">Paid</option>
-                <option value="Partial">Partial</option>
-                <option value="Unpaid">Unpaid</option>
-            </select>
+            <asp:DropDownList ID="ddlDateRange" runat="server" AutoPostBack="true" OnSelectedIndexChanged="FilterChanged"
+                style="height: 38px; padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #374151;">
+                <asp:ListItem Value="30">Last 30 Days</asp:ListItem>
+                <asp:ListItem Value="7">Last 7 Days</asp:ListItem>
+                <asp:ListItem Value="90">Last 90 Days</asp:ListItem>
+                <asp:ListItem Value="365">Last 365 Days</asp:ListItem>
+                <asp:ListItem Value="all">All Time</asp:ListItem>
+            </asp:DropDownList>
 
-            <!-- Clear Action -->
-            <button type="button" onclick="clearSalesFilters()" class="sf-text-btn" style="color: #6B7280; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; border: none; background: none; cursor: pointer;">
-                <i class="bi bi-x-lg" style="font-size: 11px;"></i> Clear
-            </button>
+            <asp:Button ID="btnApplyFilters" runat="server" Text="Apply" OnClick="btnApplyFilters_Click"
+                style="height: 38px; padding: 0 16px; background: #006C44; color: #FFFFFF; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;" />
+            <asp:Button ID="btnClearFilters" runat="server" Text="Clear" OnClick="btnClearFilters_Click" CausesValidation="false"
+                style="height: 38px; padding: 0 14px; background: #FFFFFF; color: #374151; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; cursor: pointer;" />
         </div>
 
         <!-- Sales Data Table -->
         <div style="overflow-x: auto;">
-            <table class="sf-table" id="salesTable" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
                 <thead>
                     <tr style="background: #FAFAFA; border-bottom: 1px solid #E5E7EB;">
                         <th style="padding: 12px 18px; font-size: 11.5px; font-weight: 600; color: #4B5563; text-align: left;">Sale Number</th>
                         <th style="padding: 12px 18px; font-size: 11.5px; font-weight: 600; color: #4B5563; text-align: left;">Customer</th>
                         <th style="padding: 12px 18px; font-size: 11.5px; font-weight: 600; color: #4B5563; text-align: left;">Sale Date</th>
-                        <th style="padding: 12px 18px; font-size: 11.5px; font-weight: 600; color: #4B5563; text-align: left;">Items</th>
-                        <th style="padding: 12px 18px; font-size: 11.5px; font-weight: 600; color: #4B5563; text-align: right;">Total (₹)</th>
+                        <th style="padding: 12px 18px; font-size: 11.5px; font-weight: 600; color: #4B5563; text-align: center;">Items</th>
+                        <th style="padding: 12px 18px; font-size: 11.5px; font-weight: 600; color: #4B5563; text-align: right;">Total</th>
                         <th style="padding: 12px 18px; font-size: 11.5px; font-weight: 600; color: #4B5563; text-align: center;">Payment</th>
                         <th style="padding: 12px 18px; font-size: 11.5px; font-weight: 600; color: #4B5563; text-align: center;">Status</th>
+                        <th style="padding: 12px 18px; font-size: 11.5px; font-weight: 600; color: #4B5563; text-align: right;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <!-- Row 1: SO-2026-0124 -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 18px;">
-                            <a href="<%= ResolveUrl("~/Sales/Invoice.aspx?id=SO-2026-0124") %>" style="color: #006C44; font-weight: 600; text-decoration: none;">
-                                SO-2026-0124
-                            </a>
-                        </td>
-                        <td style="padding: 14px 18px; font-weight: 600; color: #111827;">Rajesh Patel</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">17 Aug 2026</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">5 items</td>
-                        <td style="padding: 14px 18px; text-align: right; font-weight: 700; color: #111827;">18,450.00</td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-success" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #EAF8EF; color: #15803D;">Paid</span>
-                        </td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-neutral" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: #E5E7EB; color: #374151;">Completed</span>
-                        </td>
-                    </tr>
-
-                    <!-- Row 2: SO-2026-0123 -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 18px;">
-                            <a href="<%= ResolveUrl("~/Sales/Invoice.aspx?id=SO-2026-0123") %>" style="color: #006C44; font-weight: 600; text-decoration: none;">
-                                SO-2026-0123
-                            </a>
-                        </td>
-                        <td style="padding: 14px 18px; font-weight: 600; color: #111827;">Amit Patel</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">17 Aug 2026</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">3 items</td>
-                        <td style="padding: 14px 18px; text-align: right; font-weight: 700; color: #111827;">12,200.00</td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-warning" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #FFEDD5; color: #C2410C;">Partial</span>
-                        </td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-warning" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: #FEF3C7; color: #B45309;">Pending</span>
-                        </td>
-                    </tr>
-
-                    <!-- Row 3: SO-2026-0122 -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 18px;">
-                            <a href="<%= ResolveUrl("~/Sales/Invoice.aspx?id=SO-2026-0122") %>" style="color: #006C44; font-weight: 600; text-decoration: none;">
-                                SO-2026-0122
-                            </a>
-                        </td>
-                        <td style="padding: 14px 18px; font-weight: 600; color: #111827;">Mahesh Shah</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">16 Aug 2026</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">12 items</td>
-                        <td style="padding: 14px 18px; text-align: right; font-weight: 700; color: #111827;">45,600.00</td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-success" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #EAF8EF; color: #15803D;">Paid</span>
-                        </td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-neutral" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: #E5E7EB; color: #374151;">Completed</span>
-                        </td>
-                    </tr>
-
-                    <!-- Row 4: SO-2026-0121 -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 18px;">
-                            <a href="<%= ResolveUrl("~/Sales/Invoice.aspx?id=SO-2026-0121") %>" style="color: #006C44; font-weight: 600; text-decoration: none;">
-                                SO-2026-0121
-                            </a>
-                        </td>
-                        <td style="padding: 14px 18px; font-weight: 600; color: #111827;">Kiran Desai</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">16 Aug 2026</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">2 items</td>
-                        <td style="padding: 14px 18px; text-align: right; font-weight: 700; color: #111827;">4,850.00</td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-danger" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #FEE2E2; color: #DC2626;">Unpaid</span>
-                        </td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-neutral" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: #F3F4F6; color: #4B5563;">Draft</span>
-                        </td>
-                    </tr>
-
-                    <!-- Row 5: SO-2026-0120 -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 18px;">
-                            <a href="<%= ResolveUrl("~/Sales/Invoice.aspx?id=SO-2026-0120") %>" style="color: #006C44; font-weight: 600; text-decoration: none;">
-                                SO-2026-0120
-                            </a>
-                        </td>
-                        <td style="padding: 14px 18px; font-weight: 600; color: #111827;">Hardik Mehta</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">15 Aug 2026</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">8 items</td>
-                        <td style="padding: 14px 18px; text-align: right; font-weight: 700; color: #111827;">22,300.00</td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-success" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #EAF8EF; color: #15803D;">Paid</span>
-                        </td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-neutral" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: #E5E7EB; color: #374151;">Completed</span>
-                        </td>
-                    </tr>
-
-                    <!-- Row 6: SO-2026-0119 -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 18px;">
-                            <a href="<%= ResolveUrl("~/Sales/Invoice.aspx?id=SO-2026-0119") %>" style="color: #006C44; font-weight: 600; text-decoration: none;">
-                                SO-2026-0119
-                            </a>
-                        </td>
-                        <td style="padding: 14px 18px; font-weight: 600; color: #111827;">Nilesh Shah</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">15 Aug 2026</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">1 item</td>
-                        <td style="padding: 14px 18px; text-align: right; font-weight: 700; color: #111827;">1,250.00</td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-danger" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #FEE2E2; color: #DC2626;">Unpaid</span>
-                        </td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-danger" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: #FEE2E2; color: #DC2626;">Cancelled</span>
-                        </td>
-                    </tr>
-
-                    <!-- Row 7: SO-2026-0118 -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 18px;">
-                            <a href="<%= ResolveUrl("~/Sales/Invoice.aspx?id=SO-2026-0124") %>" style="color: #006C44; font-weight: 600; text-decoration: none;">
-                                SO-2026-0118
-                            </a>
-                        </td>
-                        <td style="padding: 14px 18px; font-weight: 600; color: #111827;">Sanjay Patel</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">14 Aug 2026</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">6 items</td>
-                        <td style="padding: 14px 18px; text-align: right; font-weight: 700; color: #111827;">31,400.00</td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-success" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #EAF8EF; color: #15803D;">Paid</span>
-                        </td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-neutral" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: #E5E7EB; color: #374151;">Completed</span>
-                        </td>
-                    </tr>
-
-                    <!-- Row 8: SO-2026-0117 -->
-                    <tr style="border-bottom: 1px solid #F3F4F6;">
-                        <td style="padding: 14px 18px;">
-                            <a href="<%= ResolveUrl("~/Sales/Invoice.aspx?id=SO-2026-0124") %>" style="color: #006C44; font-weight: 600; text-decoration: none;">
-                                SO-2026-0117
-                            </a>
-                        </td>
-                        <td style="padding: 14px 18px; font-weight: 600; color: #111827;">Dhruv Joshi</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">14 Aug 2026</td>
-                        <td style="padding: 14px 18px; color: #4B5563;">4 items</td>
-                        <td style="padding: 14px 18px; text-align: right; font-weight: 700; color: #111827;">15,900.00</td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-warning" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #FFEDD5; color: #C2410C;">Partial</span>
-                        </td>
-                        <td style="padding: 14px 18px; text-align: center;">
-                            <span class="sf-pill sf-pill-warning" style="padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: #FEF3C7; color: #B45309;">Pending</span>
-                        </td>
-                    </tr>
+                    <asp:Repeater ID="rptSales" runat="server">
+                        <ItemTemplate>
+                            <tr style="border-bottom: 1px solid #F3F4F6; transition: background 0.15s ease;">
+                                <td style="padding: 14px 18px;">
+                                    <a href='<%# ResolveUrl("~/Sales/SaleDetails.aspx?id=" + Eval("SaleId")) %>' style="color: #006C44; font-weight: 600; text-decoration: none;">
+                                        <%# Server.HtmlEncode(Convert.ToString(Eval("InvoiceNumber"))) %>
+                                    </a>
+                                </td>
+                                <td style="padding: 14px 18px;">
+                                    <a href='<%# ResolveUrl("~/Customers/CustomerDetails.aspx?id=" + Eval("CustomerId")) %>' style="color: #111827; font-weight: 500; text-decoration: none;">
+                                        <%# Server.HtmlEncode(Convert.ToString(Eval("CustomerName"))) %>
+                                    </a>
+                                </td>
+                                <td style="padding: 14px 18px; color: #4B5563;">
+                                    <%# FormatDate(Eval("SaleDate")) %>
+                                </td>
+                                <td style="padding: 14px 18px; text-align: center; color: #4B5563; font-weight: 600;">
+                                    <%# Eval("ItemCount") %>
+                                </td>
+                                <td style="padding: 14px 18px; text-align: right; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums;">
+                                    <%# FormatMoney(Eval("TotalAmount")) %>
+                                </td>
+                                <td style="padding: 14px 18px; text-align: center;">
+                                    <span style='<%# "display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;" + GetPaymentBadgeStyle(Convert.ToString(Eval("PaymentStatus"))) %>'>
+                                        <%# Server.HtmlEncode(Convert.ToString(Eval("PaymentStatus"))) %>
+                                    </span>
+                                </td>
+                                <td style="padding: 14px 18px; text-align: center;">
+                                    <span style='<%# "display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;" + GetOrderStatusBadgeStyle(Convert.ToString(Eval("OrderStatus"))) %>'>
+                                        <%# Server.HtmlEncode(Convert.ToString(Eval("OrderStatus"))) %>
+                                    </span>
+                                </td>
+                                <td style="padding: 14px 18px; text-align: right; white-space: nowrap;">
+                                    <div style="display: inline-flex; align-items: center; gap: 8px;">
+                                        <a href='<%# ResolveUrl("~/Sales/SaleDetails.aspx?id=" + Eval("SaleId")) %>' title="View Details"
+                                            style="color: #4B5563; padding: 4px 6px; border-radius: 4px; text-decoration: none;">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a href='<%# ResolveUrl("~/Sales/Invoice.aspx?id=" + Eval("SaleId")) %>' title="Print Invoice"
+                                            style="color: #006C44; padding: 4px 6px; border-radius: 4px; text-decoration: none;">
+                                            <i class="bi bi-printer"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        </ItemTemplate>
+                    </asp:Repeater>
                 </tbody>
             </table>
         </div>
 
-        <!-- Pagination Footer (Matching Image 5) -->
-        <div class="sf-table-footer" style="padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; background: #ffffff; border-top: 1px solid #E5E7EB;">
-            <div style="font-size: 12.5px; color: #6B7280;">Showing 1-8 of 124 sales</div>
-            <div class="sf-pagination" style="display: flex; align-items: center; gap: 4px;">
-                <button type="button" class="sf-page-btn" style="border: 1px solid #D1D5DB; background: #ffffff; color: #4B5563; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer;"><i class="bi bi-chevron-left"></i> Previous</button>
-                <button type="button" class="sf-page-btn active" style="border: 1px solid #3DA86F; background: #3DA86F; color: #ffffff; font-weight: 600; padding: 4px 11px; border-radius: 4px; font-size: 12px; cursor: pointer;">1</button>
-                <button type="button" class="sf-page-btn" style="border: 1px solid #D1D5DB; background: #ffffff; color: #4B5563; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer;">2</button>
-                <button type="button" class="sf-page-btn" style="border: 1px solid #D1D5DB; background: #ffffff; color: #4B5563; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer;">3</button>
-                <span style="padding: 0 4px; color: #9CA3AF; font-size: 12px;">...</span>
-                <button type="button" class="sf-page-btn" style="border: 1px solid #D1D5DB; background: #ffffff; color: #4B5563; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer;">16</button>
-                <button type="button" class="sf-page-btn" style="border: 1px solid #D1D5DB; background: #ffffff; color: #4B5563; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer;">Next <i class="bi bi-chevron-right"></i></button>
+        <!-- Empty State -->
+        <asp:Panel ID="pnlNoSales" runat="server" Visible="false" style="padding: 48px 20px; text-align: center; color: #6B7280;">
+            <i class="bi bi-receipt" style="font-size: 36px; color: #9CA3AF;"></i>
+            <div style="font-size: 15px; font-weight: 600; color: #111827; margin-top: 8px;">No sales found</div>
+            <div style="font-size: 13px; margin-top: 4px;">Try adjusting your search criteria or create a new sale order.</div>
+        </asp:Panel>
+
+        <!-- Pagination Bar -->
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-top: 1px solid #E5E7EB; background: #FFFFFF; font-size: 13px; color: #6B7280; flex-wrap: wrap; gap: 10px;">
+            <div>
+                Showing <strong><%= StartRowIndex %></strong> to <strong><%= EndRowIndex %></strong> of <strong><%= FilteredCount %></strong> sales
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <asp:LinkButton ID="btnPrevPage" runat="server" OnClick="btnPrevPage_Click" CausesValidation="false"
+                    style="padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; background: #FFFFFF; text-decoration: none; font-size: 12px;">
+                    <i class="bi bi-chevron-left"></i> Prev
+                </asp:LinkButton>
+
+                <asp:Repeater ID="rptPageNumbers" runat="server">
+                    <ItemTemplate>
+                        <asp:LinkButton ID="btnPage" runat="server" OnClick="PageNumber_Click" CausesValidation="false"
+                            CommandArgument='<%# Container.DataItem %>'
+                            Text='<%# Container.DataItem %>'
+                            style='<%# Convert.ToInt32(Container.DataItem) == CurrentPage ? "padding: 6px 12px; border: 1px solid #006C44; border-radius: 6px; color: #FFFFFF; background: #006C44; font-weight: 600; text-decoration: none; font-size: 12px;" : "padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; background: #FFFFFF; text-decoration: none; font-size: 12px;" %>' />
+                    </ItemTemplate>
+                </asp:Repeater>
+
+                <asp:LinkButton ID="btnNextPage" runat="server" OnClick="btnNextPage_Click" CausesValidation="false"
+                    style="padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; background: #FFFFFF; text-decoration: none; font-size: 12px;">
+                    Next <i class="bi bi-chevron-right"></i>
+                </asp:LinkButton>
             </div>
         </div>
     </div>
-
-    <!-- Client-side Search / Filtering Script -->
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            var searchInput = document.getElementById('salesSearchInput');
-            var statusSelect = document.getElementById('salesStatusSelect');
-            var paymentSelect = document.getElementById('salesPaymentSelect');
-            var table = document.getElementById('salesTable');
-            var rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
-
-            function filterRows() {
-                var query = searchInput.value.toLowerCase().trim();
-                var status = statusSelect.value.toLowerCase();
-                var payment = paymentSelect.value.toLowerCase();
-
-                for (var i = 0; i < rows.length; i++) {
-                    var row = rows[i];
-                    var text = row.innerText.toLowerCase();
-                    var matchQuery = !query || text.indexOf(query) >= 0;
-                    var matchStatus = !status || text.indexOf(status) >= 0;
-                    var matchPayment = !payment || text.indexOf(payment) >= 0;
-
-                    if (matchQuery && matchStatus && matchPayment) {
-                        row.style.display = '';
-                    } else {
-                        row.style.display = 'none';
-                    }
-                }
-            }
-
-            if (searchInput) searchInput.addEventListener('input', filterRows);
-            if (statusSelect) statusSelect.addEventListener('change', filterRows);
-            if (paymentSelect) paymentSelect.addEventListener('change', filterRows);
-
-            window.clearSalesFilters = function () {
-                if (searchInput) searchInput.value = '';
-                if (statusSelect) statusSelect.value = '';
-                if (paymentSelect) paymentSelect.value = '';
-                var dateSelect = document.getElementById('salesDateSelect');
-                if (dateSelect) dateSelect.value = '30';
-                filterRows();
-            };
-        });
-    </script>
 </asp:Content>

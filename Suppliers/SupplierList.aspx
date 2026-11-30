@@ -1,4 +1,4 @@
-<%@ Page Title="Suppliers" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="SupplierList.aspx.cs" Inherits="Stock_Forgeeee.Suppliers.SupplierList" %>
+﻿<%@ Page Title="Suppliers" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="SupplierList.aspx.cs" Inherits="Stock_Forgeeee.Suppliers.SupplierList" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
     <div style="max-width: 1360px; margin: 0 auto;">

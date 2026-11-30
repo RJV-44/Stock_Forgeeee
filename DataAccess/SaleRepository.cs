@@ -590,5 +590,157 @@ namespace Stock_Forgeeee.DataAccess
                 tx,
                 "SaleRepository.RecalculateSaleTotals");
         }
+
+        public SalesSearchResult GetPagedSummaries(
+            string query,
+            string orderStatus,
+            string paymentStatus,
+            string dateFilter,
+            int? customerId,
+            int pageNumber,
+            int pageSize)
+        {
+            var result = new SalesSearchResult();
+            int offset = Math.Max(0, (pageNumber - 1) * pageSize);
+
+            using (SqlConnection conn = Db.CreateConnection())
+            {
+                conn.Open();
+
+                object totalSalesObj = Db.ExecuteScalar(
+                    "SELECT ISNULL(SUM(TotalAmount), 0) FROM dbo.Sales WHERE OrderStatus NOT IN (N'Cancelled', N'Refunded');",
+                    null, conn, null, "SaleRepository.GetPagedSummaries.TotalSales");
+                result.TotalSalesRevenue = Convert.ToDecimal(totalSalesObj);
+
+                object todaySalesObj = Db.ExecuteScalar(
+                    @"SELECT ISNULL(SUM(TotalAmount), 0) FROM dbo.Sales 
+                      WHERE OrderStatus NOT IN (N'Cancelled', N'Refunded')
+                        AND CAST(SaleDate AS DATE) = CAST(GETDATE() AS DATE);",
+                    null, conn, null, "SaleRepository.GetPagedSummaries.TodaySales");
+                result.TodaySalesRevenue = Convert.ToDecimal(todaySalesObj);
+
+                object pendingOrdersObj = Db.ExecuteScalar(
+                    "SELECT COUNT(*) FROM dbo.Sales WHERE OrderStatus IN (N'Pending', N'Draft', N'Processing');",
+                    null, conn, null, "SaleRepository.GetPagedSummaries.PendingOrders");
+                result.PendingOrdersCount = Convert.ToInt32(pendingOrdersObj);
+
+                object completed30dObj = Db.ExecuteScalar(
+                    @"SELECT COUNT(*) FROM dbo.Sales 
+                      WHERE OrderStatus = N'Completed' 
+                        AND SaleDate >= DATEADD(DAY, -30, GETDATE());",
+                    null, conn, null, "SaleRepository.GetPagedSummaries.Completed30d");
+                result.Completed30dCount = Convert.ToInt32(completed30dObj);
+
+                DateTime? dateFrom = null;
+                if (!string.IsNullOrWhiteSpace(dateFilter))
+                {
+                    int days;
+                    if (int.TryParse(dateFilter, out days) && days > 0)
+                    {
+                        dateFrom = DateTime.Today.AddDays(-days);
+                    }
+                }
+
+                const string summaryCte = @"
+                    WITH SalesAgg AS (
+                        SELECT
+                            s.SaleId, s.InvoiceNumber, s.CustomerId, s.SaleDate, s.PaymentMethod,
+                            s.PaymentStatus, s.OrderStatus, s.SubTotal, s.TaxAmount, s.DiscountAmount,
+                            s.TotalAmount, s.DeliveryAddress, s.Notes, s.CreatedBy, s.CreatedAt, s.UpdatedAt,
+                            c.CustomerName,
+                            u.FullName AS CreatedByName,
+                            ISNULL(items.ItemCount, 0) AS ItemCount,
+                            ISNULL(pay.TotalPaid, 0) AS PaidAmount
+                        FROM dbo.Sales s
+                        INNER JOIN dbo.Customers c ON c.CustomerId = s.CustomerId
+                        LEFT JOIN dbo.Users u ON u.UserId = s.CreatedBy
+                        OUTER APPLY (
+                            SELECT COUNT(*) AS ItemCount
+                            FROM dbo.SalesItems si
+                            WHERE si.SaleId = s.SaleId
+                        ) items
+                        OUTER APPLY (
+                            SELECT SUM(p.AmountPaid) AS TotalPaid
+                            FROM dbo.InvoicePayments p
+                            WHERE p.SaleId = s.SaleId AND p.Status = N'Success'
+                        ) pay
+                    )";
+
+                string whereSql = @"
+                    WHERE (@CustomerId IS NULL OR s.CustomerId = @CustomerId)
+                      AND (@OrderStatus IS NULL OR s.OrderStatus = @OrderStatus)
+                      AND (@PaymentStatus IS NULL OR s.PaymentStatus = @PaymentStatus)
+                      AND (@DateFrom IS NULL OR s.SaleDate >= @DateFrom)
+                      AND (@Pattern IS NULL
+                           OR s.InvoiceNumber LIKE @Pattern
+                           OR s.CustomerName LIKE @Pattern
+                           OR EXISTS (
+                               SELECT 1 FROM dbo.SalesItems si2
+                               INNER JOIN dbo.Products pr ON pr.ProductId = si2.ProductId
+                               WHERE si2.SaleId = s.SaleId AND (pr.ProductName LIKE @Pattern OR pr.Sku LIKE @Pattern)
+                           ))";
+
+                result.FilteredCount = Convert.ToInt32(Db.ExecuteScalar(
+                    summaryCte + " SELECT COUNT(*) FROM SalesAgg s " + whereSql + ";",
+                    cmd => BindSalesFilterParams(cmd, query, orderStatus, paymentStatus, dateFrom, customerId),
+                    conn,
+                    null,
+                    "SaleRepository.GetPagedSummaries.Count"));
+
+                result.Items = Db.ExecuteReader(
+                    summaryCte + @"
+                    SELECT s.*
+                    FROM SalesAgg s " + whereSql + @"
+                    ORDER BY s.SaleDate DESC, s.SaleId DESC
+                    OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;",
+                    record =>
+                    {
+                        Sale sale = Mapper.Map(record);
+                        sale.ItemCount = record.GetInt32Value("ItemCount");
+                        sale.PaidAmount = record.GetDecimalValue("PaidAmount");
+                        return sale;
+                    },
+                    cmd =>
+                    {
+                        BindSalesFilterParams(cmd, query, orderStatus, paymentStatus, dateFrom, customerId);
+                        cmd.Parameters.Add("@Offset", SqlDbType.Int).Value = offset;
+                        cmd.Parameters.Add("@PageSize", SqlDbType.Int).Value = pageSize;
+                    },
+                    existingConnection: conn,
+                    operationName: "SaleRepository.GetPagedSummaries.List");
+            }
+
+            return result;
+        }
+
+        private static void BindSalesFilterParams(
+            SqlCommand cmd,
+            string query,
+            string orderStatus,
+            string paymentStatus,
+            DateTime? dateFrom,
+            int? customerId)
+        {
+            cmd.AddNullableIntParameter("@CustomerId", customerId);
+            cmd.AddNullableStringParameter("@OrderStatus", 30, string.IsNullOrWhiteSpace(orderStatus) ? null : orderStatus.Trim());
+            cmd.AddNullableStringParameter("@PaymentStatus", 30, string.IsNullOrWhiteSpace(paymentStatus) ? null : paymentStatus.Trim());
+            if (dateFrom.HasValue)
+                cmd.Parameters.Add("@DateFrom", SqlDbType.DateTime2).Value = dateFrom.Value;
+            else
+                cmd.Parameters.Add("@DateFrom", SqlDbType.DateTime2).Value = DBNull.Value;
+
+            string trimmed = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+            cmd.AddNullableStringParameter("@Pattern", 160, trimmed == null ? null : "%" + trimmed + "%");
+        }
+    }
+
+    public sealed class SalesSearchResult
+    {
+        public decimal TotalSalesRevenue { get; set; }
+        public decimal TodaySalesRevenue { get; set; }
+        public int PendingOrdersCount { get; set; }
+        public int Completed30dCount { get; set; }
+        public int FilteredCount { get; set; }
+        public IList<Sale> Items { get; set; } = new List<Sale>();
     }
 }

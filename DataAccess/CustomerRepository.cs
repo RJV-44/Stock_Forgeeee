@@ -240,5 +240,206 @@ namespace Stock_Forgeeee.DataAccess
 
             return base.Update(entity, connection, transaction);
         }
+
+        public CustomerSearchResult GetPagedSummaries(
+            string query,
+            string statusFilter,
+            string customerType,
+            string sortOrder,
+            int pageNumber,
+            int pageSize)
+        {
+            var result = new CustomerSearchResult();
+            int offset = Math.Max(0, (pageNumber - 1) * pageSize);
+
+            using (SqlConnection conn = Db.CreateConnection())
+            {
+                conn.Open();
+
+                result.TotalCustomers = Convert.ToInt32(Db.ExecuteScalar(
+                    "SELECT COUNT(*) FROM dbo.Customers;",
+                    null, conn, null, "CustomerRepository.GetPagedSummaries.Total"));
+
+                result.ActiveCustomers = Convert.ToInt32(Db.ExecuteScalar(
+                    "SELECT COUNT(*) FROM dbo.Customers WHERE IsActive = 1;",
+                    null, conn, null, "CustomerRepository.GetPagedSummaries.Active"));
+
+                result.InactiveCustomers = result.TotalCustomers - result.ActiveCustomers;
+
+                object totalSalesObj = Db.ExecuteScalar(
+                    "SELECT ISNULL(SUM(TotalAmount), 0) FROM dbo.Sales WHERE OrderStatus NOT IN (N'Cancelled', N'Refunded');",
+                    null, conn, null, "CustomerRepository.GetPagedSummaries.TotalSales");
+                result.TotalSalesRevenue = Convert.ToDecimal(totalSalesObj);
+
+                bool? isActiveFilter = null;
+                if (string.Equals(statusFilter, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+                    isActiveFilter = true;
+                else if (string.Equals(statusFilter, "INACTIVE", StringComparison.OrdinalIgnoreCase))
+                    isActiveFilter = false;
+
+                string orderClause;
+                switch ((sortOrder ?? string.Empty).ToLowerInvariant())
+                {
+                    case "name_asc":
+                        orderClause = "ORDER BY c.CustomerName ASC, c.CustomerId ASC";
+                        break;
+                    case "name_desc":
+                        orderClause = "ORDER BY c.CustomerName DESC, c.CustomerId DESC";
+                        break;
+                    case "spent_desc":
+                        orderClause = "ORDER BY c.TotalSpent DESC, c.CustomerName ASC";
+                        break;
+                    case "sales_desc":
+                        orderClause = "ORDER BY c.TotalSalesCount DESC, c.CustomerName ASC";
+                        break;
+                    case "recent":
+                    default:
+                        orderClause = "ORDER BY c.CreatedAt DESC, c.CustomerId DESC";
+                        break;
+                }
+
+                const string summaryCte = @"
+                    WITH CustomerAgg AS (
+                        SELECT
+                            c.CustomerId, c.CustomerCode, c.CustomerName, c.CompanyName, c.CustomerType,
+                            c.ContactPhone, c.Email, c.Address, c.City, c.State, c.PostalCode, c.Country,
+                            c.Gstin, c.PaymentTerms, c.Notes, c.IsActive, c.CreatedAt, c.UpdatedAt,
+                            ISNULL(s.TotalSalesCount, 0) AS TotalSalesCount,
+                            ISNULL(s.TotalSpent, 0) AS TotalSpent,
+                            ISNULL(s.LastPurchaseDate, NULL) AS LastPurchaseDate,
+                            ISNULL(s.TotalSpent - ISNULL(pay.TotalPaid, 0), 0) AS OutstandingBalance
+                        FROM dbo.Customers c
+                        OUTER APPLY (
+                            SELECT
+                                COUNT(*) AS TotalSalesCount,
+                                SUM(TotalAmount) AS TotalSpent,
+                                MAX(SaleDate) AS LastPurchaseDate
+                            FROM dbo.Sales
+                            WHERE CustomerId = c.CustomerId
+                              AND OrderStatus NOT IN (N'Cancelled', N'Refunded')
+                        ) s
+                        OUTER APPLY (
+                            SELECT SUM(p.AmountPaid) AS TotalPaid
+                            FROM dbo.InvoicePayments p
+                            INNER JOIN dbo.Sales sa ON sa.SaleId = p.SaleId
+                            WHERE sa.CustomerId = c.CustomerId
+                              AND sa.OrderStatus NOT IN (N'Cancelled', N'Refunded')
+                              AND p.Status = N'Success'
+                        ) pay
+                    )";
+
+                string whereSql = @"
+                    WHERE (@IsActive IS NULL OR c.IsActive = @IsActive)
+                      AND (@CustomerType IS NULL OR c.CustomerType = @CustomerType)
+                      AND (@Pattern IS NULL
+                           OR c.CustomerName LIKE @Pattern
+                           OR c.CustomerCode LIKE @Pattern
+                           OR c.CompanyName LIKE @Pattern
+                           OR c.ContactPhone LIKE @Pattern
+                           OR c.Email LIKE @Pattern
+                           OR c.City LIKE @Pattern)";
+
+                result.FilteredCount = Convert.ToInt32(Db.ExecuteScalar(
+                    summaryCte + " SELECT COUNT(*) FROM CustomerAgg c " + whereSql + ";",
+                    cmd => BindCustomerFilterParams(cmd, query, isActiveFilter, customerType),
+                    conn,
+                    null,
+                    "CustomerRepository.GetPagedSummaries.Count"));
+
+                result.Items = Db.ExecuteReader(
+                    summaryCte + @"
+                    SELECT c.*
+                    FROM CustomerAgg c " + whereSql + " " + orderClause + @"
+                    OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;",
+                    record =>
+                    {
+                        Customer cust = Mapper.Map(record);
+                        cust.TotalSalesCount = record.GetInt32Value("TotalSalesCount");
+                        cust.TotalSpent = record.GetDecimalValue("TotalSpent");
+                        cust.LastPurchaseDate = record.GetNullableDateTime("LastPurchaseDate");
+                        cust.OutstandingBalance = Math.Max(0m, record.GetDecimalValue("OutstandingBalance"));
+                        return cust;
+                    },
+                    cmd =>
+                    {
+                        BindCustomerFilterParams(cmd, query, isActiveFilter, customerType);
+                        cmd.Parameters.Add("@Offset", SqlDbType.Int).Value = offset;
+                        cmd.Parameters.Add("@PageSize", SqlDbType.Int).Value = pageSize;
+                    },
+                    existingConnection: conn,
+                    operationName: "CustomerRepository.GetPagedSummaries.List");
+            }
+
+            return result;
+        }
+
+        public CustomerFinancialSummary GetCustomerFinancialSummary(int customerId)
+        {
+            return Db.ExecuteSingle(
+                @"SELECT
+                      c.CustomerId,
+                      ISNULL(s.TotalSalesCount, 0) AS TotalSalesCount,
+                      ISNULL(s.TotalSpent, 0) AS TotalSpent,
+                      ISNULL(pay.TotalPaid, 0) AS TotalPaid,
+                      ISNULL(s.LastPurchaseDate, NULL) AS LastPurchaseDate
+                  FROM dbo.Customers c
+                  OUTER APPLY (
+                      SELECT
+                          COUNT(*) AS TotalSalesCount,
+                          SUM(TotalAmount) AS TotalSpent,
+                          MAX(SaleDate) AS LastPurchaseDate
+                      FROM dbo.Sales
+                      WHERE CustomerId = c.CustomerId
+                        AND OrderStatus NOT IN (N'Cancelled', N'Refunded')
+                  ) s
+                  OUTER APPLY (
+                      SELECT SUM(p.AmountPaid) AS TotalPaid
+                      FROM dbo.InvoicePayments p
+                      INNER JOIN dbo.Sales sa ON sa.SaleId = p.SaleId
+                      WHERE sa.CustomerId = c.CustomerId
+                        AND sa.OrderStatus NOT IN (N'Cancelled', N'Refunded')
+                        AND p.Status = N'Success'
+                  ) pay
+                  WHERE c.CustomerId = @CustomerId;",
+                r =>
+                {
+                    decimal spent = r.GetDecimalValue("TotalSpent");
+                    decimal paid = r.GetDecimalValue("TotalPaid");
+                    return new CustomerFinancialSummary
+                    {
+                        CustomerId = r.GetInt32Value("CustomerId"),
+                        TotalSalesCount = r.GetInt32Value("TotalSalesCount"),
+                        TotalSpent = spent,
+                        TotalPaid = paid,
+                        OutstandingBalance = spent > paid ? spent - paid : 0m,
+                        LastPurchaseDate = r.GetNullableDateTime("LastPurchaseDate")
+                    };
+                },
+                cmd => cmd.Parameters.Add("@CustomerId", SqlDbType.Int).Value = customerId,
+                operationName: "CustomerRepository.GetCustomerFinancialSummary");
+        }
+
+        private static void BindCustomerFilterParams(
+            SqlCommand cmd,
+            string query,
+            bool? isActiveFilter,
+            string customerType)
+        {
+            cmd.Parameters.Add("@IsActive", SqlDbType.Bit).Value =
+                isActiveFilter.HasValue ? (object)isActiveFilter.Value : DBNull.Value;
+            cmd.AddNullableStringParameter("@CustomerType", 50, customerType);
+            string trimmed = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+            cmd.AddNullableStringParameter("@Pattern", 160, trimmed == null ? null : "%" + trimmed + "%");
+        }
+    }
+
+    public sealed class CustomerSearchResult
+    {
+        public int TotalCustomers { get; set; }
+        public int ActiveCustomers { get; set; }
+        public int InactiveCustomers { get; set; }
+        public decimal TotalSalesRevenue { get; set; }
+        public int FilteredCount { get; set; }
+        public IList<Customer> Items { get; set; } = new List<Customer>();
     }
 }
