@@ -11,10 +11,18 @@ namespace Stock_Forgeeee.Settings
     {
         protected Panel pnlAlert;
         protected Label lblAlertMessage;
+
         protected TextBox txtBusinessName;
         protected TextBox txtBusinessPhone;
         protected TextBox txtBusinessEmail;
         protected TextBox txtAddress;
+        protected TextBox txtCity;
+        protected TextBox txtState;
+        protected TextBox txtPostalCode;
+        protected TextBox txtGstin;
+        protected TextBox txtCurrencySymbol;
+        protected TextBox txtDefaultTaxRate;
+
         protected Button btnSaveSettings;
 
         protected void Page_Load(object sender, EventArgs e)
@@ -33,10 +41,16 @@ namespace Stock_Forgeeee.Settings
                 StoreSettings settings = new SettingsRepository().GetCurrentSettings();
                 if (settings == null) return;
 
-                txtBusinessName.Text = settings.BusinessName;
-                txtBusinessPhone.Text = settings.BusinessPhone;
-                txtBusinessEmail.Text = settings.BusinessEmail;
-                txtAddress.Text = settings.Address ?? string.Empty;
+                if (txtBusinessName != null) txtBusinessName.Text = settings.BusinessName ?? string.Empty;
+                if (txtBusinessPhone != null) txtBusinessPhone.Text = settings.BusinessPhone ?? string.Empty;
+                if (txtBusinessEmail != null) txtBusinessEmail.Text = settings.BusinessEmail ?? string.Empty;
+                if (txtAddress != null) txtAddress.Text = settings.Address ?? string.Empty;
+                if (txtCity != null) txtCity.Text = settings.City ?? string.Empty;
+                if (txtState != null) txtState.Text = settings.State ?? string.Empty;
+                if (txtPostalCode != null) txtPostalCode.Text = settings.PostalCode ?? string.Empty;
+                if (txtGstin != null) txtGstin.Text = settings.Gstin ?? string.Empty;
+                if (txtCurrencySymbol != null) txtCurrencySymbol.Text = string.IsNullOrWhiteSpace(settings.CurrencySymbol) ? "₹" : settings.CurrencySymbol;
+                if (txtDefaultTaxRate != null) txtDefaultTaxRate.Text = settings.DefaultTaxRate.ToString("0.##");
             }
             catch (DataAccessException ex)
             {
@@ -48,56 +62,58 @@ namespace Stock_Forgeeee.Settings
         {
             if (!Page.IsValid)
             {
-                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Please address all settings validation errors.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Please address all highlighted settings validation errors.");
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(txtBusinessName.Text))
+            if (txtBusinessName != null && string.IsNullOrWhiteSpace(txtBusinessName.Text))
             {
                 WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Business name is required.");
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(txtBusinessPhone.Text))
+            if (txtBusinessPhone != null && string.IsNullOrWhiteSpace(txtBusinessPhone.Text))
             {
                 WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Business contact phone is required.");
                 return;
             }
 
-            if (!Regex.IsMatch(txtBusinessPhone.Text.Trim(), @"^(\+?[0-9\s\-\(\)]{8,16})$"))
-            {
-                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "A valid phone number is required.");
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(txtBusinessEmail.Text))
+            if (txtBusinessEmail != null && string.IsNullOrWhiteSpace(txtBusinessEmail.Text))
             {
                 WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Business email is required.");
                 return;
             }
 
-            if (!Regex.IsMatch(txtBusinessEmail.Text.Trim(), @"^\w+([-+.']\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$"))
+            decimal taxRate = 18.00m;
+            if (txtDefaultTaxRate != null && !string.IsNullOrWhiteSpace(txtDefaultTaxRate.Text))
             {
-                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "A valid email address is required.");
-                return;
+                if (!decimal.TryParse(txtDefaultTaxRate.Text.Trim(), out taxRate) || taxRate < 0 || taxRate > 100)
+                {
+                    WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Tax rate must be a valid percentage between 0 and 100.");
+                    return;
+                }
             }
 
             try
             {
                 var repo = new SettingsRepository();
-                StoreSettings current = repo.GetCurrentSettings() ?? new StoreSettings
-                {
-                    CurrencySymbol = "₹",
-                    DefaultTaxRate = 18.00m
-                };
+                StoreSettings current = repo.GetCurrentSettings() ?? new StoreSettings();
 
-                current.BusinessName = txtBusinessName.Text.Trim();
-                current.BusinessPhone = txtBusinessPhone.Text.Trim();
-                current.BusinessEmail = txtBusinessEmail.Text.Trim();
-                current.Address = txtAddress != null ? txtAddress.Text.Trim() : null;
+                current.BusinessName = txtBusinessName != null ? txtBusinessName.Text.Trim() : current.BusinessName;
+                current.BusinessPhone = txtBusinessPhone != null ? txtBusinessPhone.Text.Trim() : current.BusinessPhone;
+                current.BusinessEmail = txtBusinessEmail != null ? txtBusinessEmail.Text.Trim() : current.BusinessEmail;
+                current.Address = txtAddress != null ? txtAddress.Text.Trim() : current.Address;
+                current.City = txtCity != null ? txtCity.Text.Trim() : current.City;
+                current.State = txtState != null ? txtState.Text.Trim() : current.State;
+                current.PostalCode = txtPostalCode != null ? txtPostalCode.Text.Trim() : current.PostalCode;
+                current.Gstin = txtGstin != null ? txtGstin.Text.Trim() : current.Gstin;
+                current.CurrencySymbol = txtCurrencySymbol != null && !string.IsNullOrWhiteSpace(txtCurrencySymbol.Text)
+                    ? txtCurrencySymbol.Text.Trim()
+                    : "₹";
+                current.DefaultTaxRate = taxRate;
 
                 repo.SaveSettings(current);
-                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Business settings saved successfully!", isSuccess: true);
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Business and tax settings saved successfully!", isSuccess: true);
             }
             catch (DataAccessException ex)
             {
