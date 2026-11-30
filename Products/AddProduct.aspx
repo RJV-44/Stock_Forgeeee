@@ -34,11 +34,8 @@
                         <i class="bi bi-image"></i>
                     </div>
                     <div>
-                        <div style="display: flex; align-items: center; gap: 14px; font-size: 13px; margin-bottom: 4px;">
-                            <a href="javascript:void(0)" style="color: #3DA86F; font-weight: 600; text-decoration: none;">Change</a>
-                            <a href="javascript:void(0)" style="color: #EF4444; font-weight: 500; text-decoration: none;">Remove</a>
-                        </div>
-                        <div style="font-size: 12px; color: #9CA3AF;">SVG, PNG, JPG or GIF (max. 800x400px)</div>
+                        <asp:FileUpload ID="fuProductImage" runat="server" accept=".jpg,.jpeg,.png,.gif,.webp" style="font-size: 12.5px; color: #374151; margin-bottom: 4px;" />
+                        <div style="font-size: 12px; color: #9CA3AF;">PNG, JPG, GIF or WEBP (max. 2 MB)</div>
                     </div>
                 </div>
             </div>
@@ -74,9 +71,15 @@
             </div>
 
             <!-- Brand -->
-            <div style="margin-bottom: 18px;">
-                <label style="display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 6px;">Brand</label>
-                <asp:TextBox ID="txtBrand" runat="server" placeholder="Enter brand" style="width: 100%; height: 40px; padding: 6px 14px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13.5px; color: #111827; box-sizing: border-box; outline: none; background: #FFFFFF;"></asp:TextBox>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 18px;">
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 6px;">Brand</label>
+                    <asp:DropDownList ID="ddlBrand" runat="server" style="width: 100%; height: 40px; padding: 6px 14px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13.5px; color: #374151; box-sizing: border-box; outline: none; background: #FFFFFF;"></asp:DropDownList>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 6px;">Or New Brand Name</label>
+                    <asp:TextBox ID="txtBrand" runat="server" placeholder="Optional new brand name" style="width: 100%; height: 40px; padding: 6px 14px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13.5px; color: #111827; box-sizing: border-box; outline: none; background: #FFFFFF;"></asp:TextBox>
+                </div>
             </div>
 
             <!-- Description -->

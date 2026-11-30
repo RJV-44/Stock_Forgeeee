@@ -131,9 +131,7 @@ namespace Stock_Forgeeee.DataAccess
 
             return Db.ExecuteInTransaction((conn, tx) =>
             {
-                int paymentId = base.Add(payment, conn, tx);
-                decimal totalPaid = GetTotalPaidForSale(payment.SaleId, conn, tx);
-
+                decimal alreadyPaid = GetTotalPaidForSale(payment.SaleId, conn, tx);
                 object invoiceTotalObj = Db.ExecuteScalar(
                     "SELECT TotalAmount FROM dbo.Sales WHERE SaleId = @SaleId;",
                     cmd => cmd.Parameters.Add("@SaleId", SqlDbType.Int).Value = payment.SaleId,
@@ -142,6 +140,15 @@ namespace Stock_Forgeeee.DataAccess
                     "InvoicePaymentRepository.RecordPayment.LookupSaleTotal");
 
                 decimal invoiceTotal = invoiceTotalObj == null ? 0m : Convert.ToDecimal(invoiceTotalObj);
+                if (alreadyPaid + payment.AmountPaid > invoiceTotal)
+                {
+                    throw new DataAccessException(
+                        DataAccessErrorKind.Validation,
+                        "Payment amount would exceed the invoice balance.");
+                }
+
+                int paymentId = base.Add(payment, conn, tx);
+                decimal totalPaid = GetTotalPaidForSale(payment.SaleId, conn, tx);
                 string newStatus = totalPaid >= invoiceTotal
                     ? "Paid"
                     : (totalPaid > 0 ? "Partial" : "Unpaid");

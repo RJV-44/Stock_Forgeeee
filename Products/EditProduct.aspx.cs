@@ -11,12 +11,16 @@ namespace Stock_Forgeeee.Products
     {
         protected Panel pnlAlert;
         protected Label lblAlertMessage;
+        protected FileUpload fuProductImage;
+        protected CheckBox chkRemoveImage;
         protected TextBox txtProductName;
         protected TextBox txtSKU;
         protected TextBox txtBrand;
         protected DropDownList ddlCategory;
+        protected DropDownList ddlBrand;
         protected DropDownList ddlSupplier;
         protected DropDownList ddlUnit;
+        protected DropDownList ddlStatus;
         protected TextBox txtPurchasePrice;
         protected TextBox txtSellingPrice;
         protected TextBox txtStockQty;
@@ -27,6 +31,13 @@ namespace Stock_Forgeeee.Products
         protected Button btnUpdateProduct;
         protected LinkButton btnSaveTop;
 
+        protected int EditingProductId { get; private set; }
+        protected int CurrentStockQty { get; private set; }
+        protected string CurrentUnitLabel { get; private set; } = "Units";
+        protected string MarginDisplay { get; private set; } = "0.0%";
+        protected string CurrentImageUrl { get; private set; }
+        protected string CurrencySymbol { get; private set; } = "₹";
+
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
@@ -35,24 +46,45 @@ namespace Stock_Forgeeee.Products
                 LoadDropdowns();
                 LoadProduct();
             }
+            else
+            {
+                EditingProductId = ViewState["EditingProductId"] as int? ?? 0;
+                CurrentImageUrl = ViewState["CurrentImageUrl"] as string;
+            }
         }
 
         private void LoadDropdowns()
         {
             try
             {
+                StoreSettings settings = new SettingsRepository().GetCurrentSettings();
+                if (settings != null && !string.IsNullOrWhiteSpace(settings.CurrencySymbol))
+                    CurrencySymbol = settings.CurrencySymbol;
+
                 IList<Category> categories = new CategoryRepository().GetAllActive();
-                if (ddlCategory != null && categories.Count > 0)
+                if (ddlCategory != null)
                 {
                     ddlCategory.Items.Clear();
+                    ddlCategory.Items.Add(new ListItem("Select category", string.Empty));
                     foreach (Category cat in categories)
                     {
                         ddlCategory.Items.Add(new ListItem(cat.CategoryName, cat.CategoryId.ToString()));
                     }
                 }
 
+                IList<Brand> brands = new BrandRepository().GetAllActive();
+                if (ddlBrand != null)
+                {
+                    ddlBrand.Items.Clear();
+                    ddlBrand.Items.Add(new ListItem("Select brand", string.Empty));
+                    foreach (Brand b in brands)
+                    {
+                        ddlBrand.Items.Add(new ListItem(b.BrandName, b.BrandId.ToString()));
+                    }
+                }
+
                 IList<Supplier> suppliers = new SupplierRepository().GetAllActive();
-                if (ddlSupplier != null && suppliers.Count > 0)
+                if (ddlSupplier != null)
                 {
                     ddlSupplier.Items.Clear();
                     ddlSupplier.Items.Add(new ListItem("Select supplier", string.Empty));
@@ -71,7 +103,11 @@ namespace Stock_Forgeeee.Products
         private void LoadProduct()
         {
             int? productId = WebFormHelpers.GetQueryInt(Request, "id");
-            if (!productId.HasValue) return;
+            if (!productId.HasValue)
+            {
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Missing product identifier.");
+                return;
+            }
 
             try
             {
@@ -82,10 +118,13 @@ namespace Stock_Forgeeee.Products
                     return;
                 }
 
+                EditingProductId = product.ProductId;
                 ViewState["EditingProductId"] = product.ProductId;
+                CurrentImageUrl = product.ImageUrl;
+                ViewState["CurrentImageUrl"] = product.ImageUrl;
+
                 txtProductName.Text = product.ProductName;
                 txtSKU.Text = product.Sku;
-                if (txtBrand != null) txtBrand.Text = product.BrandName ?? string.Empty;
                 if (txtDescription != null) txtDescription.Text = product.Description ?? string.Empty;
                 if (txtPurchasePrice != null) txtPurchasePrice.Text = product.CostPrice.ToString("F2");
                 if (txtSellingPrice != null) txtSellingPrice.Text = product.UnitPrice.ToString("F2");
@@ -94,11 +133,20 @@ namespace Stock_Forgeeee.Products
                 if (txtReorderLevel != null) txtReorderLevel.Text = product.ReorderLevel.ToString();
                 if (txtMaxStock != null) txtMaxStock.Text = product.MaxStock.ToString();
 
+                CurrentStockQty = product.QuantityInStock;
+                CurrentUnitLabel = string.IsNullOrWhiteSpace(product.UnitOfMeasure) ? "Units" : product.UnitOfMeasure;
+                MarginDisplay = product.UnitPrice > 0
+                    ? (((product.UnitPrice - product.CostPrice) / product.UnitPrice) * 100m).ToString("F1") + "%"
+                    : "0.0%";
+
                 if (product.CategoryId.HasValue)
                     WebFormHelpers.SelectDropDownByValue(ddlCategory, product.CategoryId.Value.ToString());
+                if (product.BrandId.HasValue)
+                    WebFormHelpers.SelectDropDownByValue(ddlBrand, product.BrandId.Value.ToString());
                 if (product.SupplierId.HasValue)
                     WebFormHelpers.SelectDropDownByValue(ddlSupplier, product.SupplierId.Value.ToString());
                 WebFormHelpers.SelectDropDownByValue(ddlUnit, product.UnitOfMeasure);
+                WebFormHelpers.SelectDropDownByValue(ddlStatus, product.IsActive ? "Active" : "Inactive");
             }
             catch (DataAccessException ex)
             {
@@ -144,6 +192,12 @@ namespace Stock_Forgeeee.Products
                 return;
             }
 
+            if (sellingPrice < purchasePrice)
+            {
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Selling price cannot be lower than cost price.");
+                return;
+            }
+
             int? productId = ViewState["EditingProductId"] as int? ?? WebFormHelpers.GetQueryInt(Request, "id");
             if (!productId.HasValue)
             {
@@ -162,32 +216,49 @@ namespace Stock_Forgeeee.Products
                 }
 
                 int minStock = existing.ReorderLevel;
-                if (txtMinStock != null && int.TryParse(txtMinStock.Text.Trim(), out minStock) && minStock < 0)
+                if (txtMinStock != null && (!int.TryParse(txtMinStock.Text.Trim(), out minStock) || minStock < 0))
                 {
                     WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Minimum stock must be non-negative.");
                     return;
                 }
 
                 int maxStock = existing.MaxStock;
-                if (txtMaxStock != null && int.TryParse(txtMaxStock.Text.Trim(), out maxStock) && maxStock < minStock)
+                if (txtMaxStock != null && (!int.TryParse(txtMaxStock.Text.Trim(), out maxStock) || maxStock <= 0 || maxStock < minStock))
                 {
-                    WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Maximum stock cannot be less than minimum stock.");
+                    WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Maximum stock must be positive and at least minimum stock.");
                     return;
+                }
+
+                string newImageUrl = existing.ImageUrl;
+                if (chkRemoveImage != null && chkRemoveImage.Checked)
+                {
+                    newImageUrl = null;
+                }
+                if (fuProductImage != null && fuProductImage.HasFile)
+                {
+                    newImageUrl = ProductImageHelper.SaveUploadedImage(fuProductImage, Server);
                 }
 
                 int categoryId;
                 int? resolvedCategoryId = ddlCategory != null && int.TryParse(ddlCategory.SelectedValue, out categoryId)
                     ? categoryId
-                    : existing.CategoryId;
+                    : (int?)null;
 
                 int supplierId;
                 int? resolvedSupplierId = ddlSupplier != null && int.TryParse(ddlSupplier.SelectedValue, out supplierId)
                     ? supplierId
                     : (int?)null;
 
-                int? brandId = txtBrand != null && !string.IsNullOrWhiteSpace(txtBrand.Text)
-                    ? new BrandRepository().ResolveOrCreateByName(txtBrand.Text)
-                    : existing.BrandId;
+                int selectedBrandId;
+                int? brandId = null;
+                if (txtBrand != null && !string.IsNullOrWhiteSpace(txtBrand.Text))
+                {
+                    brandId = new BrandRepository().ResolveOrCreateByName(txtBrand.Text);
+                }
+                else if (ddlBrand != null && int.TryParse(ddlBrand.SelectedValue, out selectedBrandId))
+                {
+                    brandId = selectedBrandId;
+                }
 
                 existing.ProductName = txtProductName.Text.Trim();
                 existing.Sku = txtSKU.Text.Trim();
@@ -200,9 +271,12 @@ namespace Stock_Forgeeee.Products
                 existing.UnitPrice = sellingPrice;
                 existing.ReorderLevel = minStock;
                 existing.MaxStock = maxStock;
+                existing.ImageUrl = newImageUrl;
+                existing.IsActive = ddlStatus == null ||
+                                    string.Equals(ddlStatus.SelectedValue, "Active", StringComparison.OrdinalIgnoreCase);
 
                 repo.Update(existing);
-                Response.Redirect("ProductList.aspx", false);
+                Response.Redirect("ProductDetails.aspx?id=" + existing.ProductId, false);
                 Context.ApplicationInstance.CompleteRequest();
             }
             catch (DataAccessException ex)

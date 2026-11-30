@@ -112,6 +112,12 @@ namespace Stock_Forgeeee.Sales
                     WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Sale record no longer exists.");
                     return;
                 }
+                if (string.Equals(existing.OrderStatus, "Refunded", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(existing.OrderStatus, "Cancelled", StringComparison.OrdinalIgnoreCase))
+                {
+                    WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "A cancelled or refunded sale cannot be edited.");
+                    return;
+                }
 
                 int customerId;
                 if (ddlCustomer != null && int.TryParse(ddlCustomer.SelectedValue, out customerId))

@@ -111,6 +111,7 @@
     <Content Include="Products\AddProduct.aspx" />
     <Content Include="Products\ProductDetails.aspx" />
     <Content Include="Products\EditProduct.aspx" />
+    <Content Include="Products\ProductImage.ashx" />
     <Content Include="Purchases\EditPurchaseOrder.aspx" />
     <Content Include="Purchases\MyPurchase.aspx" />
     <Content Include="Purchases\PurchaseOrderDetails.aspx" />
@@ -218,6 +219,7 @@
     <Compile Include="DataAccess\InvoicePaymentRepository.cs" />
     <Compile Include="DataAccess\NotificationRepository.cs" />
     <Compile Include="DataAccess\ProductRepository.cs" />
+    <Compile Include="DataAccess\ProductImageHelper.cs" />
     <Compile Include="DataAccess\ProductSqlEntityMapper.cs" />
     <Compile Include="DataAccess\PurchaseItemRepository.cs" />
     <Compile Include="DataAccess\PurchaseReceiptRepository.cs" />
@@ -242,6 +244,9 @@
     <Compile Include="Products\EditProduct.aspx.cs">
       <DependentUpon>EditProduct.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Products\ProductImage.ashx.cs">
+      <DependentUpon>ProductImage.ashx</DependentUpon>
     </Compile>
     <Compile Include="Customers\AddCustomer.aspx.cs">
       <DependentUpon>AddCustomer.aspx</DependentUpon>

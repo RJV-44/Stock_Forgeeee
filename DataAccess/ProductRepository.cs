@@ -54,24 +54,68 @@ namespace Stock_Forgeeee.DataAccess
 
         public IList<Product> Search(string query, int? categoryId = null, int? supplierId = null, bool includeInactive = false)
         {
+            return GetFiltered(
+                query,
+                categoryId,
+                brandId: null,
+                supplierId: supplierId,
+                statusFilter: includeInactive ? "All" : "AllActive");
+        }
+
+        public IList<Product> GetFiltered(
+            string query = null,
+            int? categoryId = null,
+            int? brandId = null,
+            int? supplierId = null,
+            string statusFilter = "AllActive")
+        {
+            string normalizedStatus = string.IsNullOrWhiteSpace(statusFilter) ? "AllActive" : statusFilter.Trim();
+
             return Db.ExecuteReader(
                 ProductSqlEntityMapper.SelectJoinedBase + @"
-                  WHERE (@IncludeInactive = 1 OR p.IsActive = 1)
-                    AND (@CategoryId IS NULL OR p.CategoryId = @CategoryId)
+                  WHERE (@CategoryId IS NULL OR p.CategoryId = @CategoryId)
+                    AND (@BrandId IS NULL OR p.BrandId = @BrandId)
                     AND (@SupplierId IS NULL OR p.SupplierId = @SupplierId)
-                    AND (@Query IS NULL OR p.ProductName LIKE @Pattern OR p.SKU LIKE @Pattern)
-                  ORDER BY p.ProductId;",
+                    AND (@Query IS NULL OR p.ProductName LIKE @Pattern OR p.SKU LIKE @Pattern OR ISNULL(b.BrandName, N'') LIKE @Pattern)
+                    AND (
+                        (@StatusFilter = N'All')
+                        OR (@StatusFilter = N'Inactive' AND p.IsActive = 0)
+                        OR (@StatusFilter = N'AllActive' AND p.IsActive = 1)
+                        OR (@StatusFilter = N'In Stock' AND p.IsActive = 1 AND ISNULL(i.QuantityInStock, 0) > p.ReorderLevel)
+                        OR (@StatusFilter = N'Low Stock' AND p.IsActive = 1 AND ISNULL(i.QuantityInStock, 0) > 0 AND ISNULL(i.QuantityInStock, 0) <= p.ReorderLevel)
+                        OR (@StatusFilter = N'Out of Stock' AND p.IsActive = 1 AND ISNULL(i.QuantityInStock, 0) <= 0)
+                    )
+                  ORDER BY p.ProductId DESC;",
                 Mapper.Map,
                 cmd =>
                 {
-                    cmd.Parameters.Add("@IncludeInactive", SqlDbType.Bit).Value = includeInactive;
                     cmd.AddNullableIntParameter("@CategoryId", categoryId);
+                    cmd.AddNullableIntParameter("@BrandId", brandId);
                     cmd.AddNullableIntParameter("@SupplierId", supplierId);
                     string trimmed = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
                     cmd.AddNullableStringParameter("@Query", 150, trimmed);
                     cmd.AddNullableStringParameter("@Pattern", 160, trimmed == null ? null : "%" + trimmed + "%");
+                    cmd.Parameters.Add("@StatusFilter", SqlDbType.NVarChar, 30).Value = normalizedStatus;
                 },
-                operationName: "ProductRepository.Search");
+                operationName: "ProductRepository.GetFiltered");
+        }
+
+        public bool AreAllProductsActive(IEnumerable<int> productIds, SqlConnection connection = null, SqlTransaction transaction = null)
+        {
+            if (productIds == null) return true;
+            foreach (int productId in productIds)
+            {
+                object activeObj = Db.ExecuteScalar(
+                    "SELECT IsActive FROM dbo.Products WHERE ProductId = @ProductId;",
+                    cmd => cmd.Parameters.Add("@ProductId", SqlDbType.Int).Value = productId,
+                    connection,
+                    transaction,
+                    "ProductRepository.AreAllProductsActive");
+
+                if (activeObj == null || activeObj == DBNull.Value || !Convert.ToBoolean(activeObj))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -88,12 +132,7 @@ namespace Stock_Forgeeee.DataAccess
                     "Opening stock cannot be negative.");
             }
 
-            if (ExistsBySku(product.Sku))
-            {
-                throw new DataAccessException(
-                    DataAccessErrorKind.DuplicateKey,
-                    "A product with this SKU already exists. Please use a unique SKU.");
-            }
+            ValidateProductBusinessRules(product, excludeProductId: null);
 
             return Db.ExecuteInTransaction((conn, tx) =>
             {
@@ -137,25 +176,60 @@ namespace Stock_Forgeeee.DataAccess
         public override int Add(Product entity, SqlConnection connection, SqlTransaction transaction)
         {
             if (entity == null) throw new ArgumentNullException("entity");
-            if (ExistsBySku(entity.Sku))
-            {
-                throw new DataAccessException(
-                    DataAccessErrorKind.DuplicateKey,
-                    "A product with this SKU already exists. Please use a unique SKU.");
-            }
+            ValidateProductBusinessRules(entity, excludeProductId: null);
             return base.Add(entity, connection, transaction);
         }
 
         public override bool Update(Product entity, SqlConnection connection, SqlTransaction transaction)
         {
             if (entity == null) throw new ArgumentNullException("entity");
-            if (ExistsBySku(entity.Sku, entity.ProductId))
+            ValidateProductBusinessRules(entity, excludeProductId: entity.ProductId);
+            return base.Update(entity, connection, transaction);
+        }
+
+        private void ValidateProductBusinessRules(Product product, int? excludeProductId)
+        {
+            if (string.IsNullOrWhiteSpace(product.ProductName))
+            {
+                throw new DataAccessException(
+                    DataAccessErrorKind.Validation,
+                    "Product name cannot be empty.");
+            }
+
+            if (string.IsNullOrWhiteSpace(product.Sku))
+            {
+                throw new DataAccessException(
+                    DataAccessErrorKind.Validation,
+                    "SKU code is required.");
+            }
+
+            if (product.CostPrice < 0 || product.UnitPrice < 0)
+            {
+                throw new DataAccessException(
+                    DataAccessErrorKind.Validation,
+                    "Cost price and selling price cannot be negative.");
+            }
+
+            if (product.ReorderLevel < 0 || product.MaxStock <= 0 || product.MaxStock < product.ReorderLevel)
+            {
+                throw new DataAccessException(
+                    DataAccessErrorKind.Validation,
+                    "Stock thresholds are invalid: minimum stock must be non-negative and maximum stock must be at least minimum stock.");
+            }
+
+            if (ExistsBySku(product.Sku, excludeProductId))
             {
                 throw new DataAccessException(
                     DataAccessErrorKind.DuplicateKey,
                     "A product with this SKU already exists. Please use a unique SKU.");
             }
-            return base.Update(entity, connection, transaction);
+
+            if (ExistsByName(product.ProductName, excludeProductId))
+            {
+                throw new DataAccessException(
+                    DataAccessErrorKind.DuplicateKey,
+                    "A product with this name already exists. Please choose a distinct product name.");
+            }
         }
     }
 }

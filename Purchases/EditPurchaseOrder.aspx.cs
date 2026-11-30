@@ -122,6 +122,13 @@ namespace Stock_Forgeeee.Purchases
                         WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Purchase order no longer exists.");
                         return;
                     }
+                    if (string.Equals(existing.Status, "Received", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(existing.Status, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(existing.Status, "Returned", StringComparison.OrdinalIgnoreCase))
+                    {
+                        WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "A final purchase order cannot be edited.");
+                        return;
+                    }
 
                     existing.SupplierId = supplierId;
                     existing.ExpectedDeliveryDate = deliveryDate;

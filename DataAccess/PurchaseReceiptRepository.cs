@@ -185,6 +185,27 @@ namespace Stock_Forgeeee.DataAccess
                     {
                         if (item.QuantityReceived <= 0) continue;
 
+                        PurchaseItem purchaseItem = new PurchaseItemRepository(Db).GetById(item.PurchaseItemId, conn, tx);
+                        if (purchaseItem == null || purchaseItem.PurchaseId != receipt.PurchaseId)
+                        {
+                            throw new DataAccessException(
+                                DataAccessErrorKind.Validation,
+                                "A receipt line is not associated with this purchase order.");
+                        }
+                        if (purchaseItem.ProductId != item.ProductId)
+                        {
+                            throw new DataAccessException(
+                                DataAccessErrorKind.Validation,
+                                "A receipt line does not match the purchase-order product.");
+                        }
+                        int remaining = purchaseItem.Quantity - purchaseItem.ReceivedQuantity;
+                        if (item.QuantityReceived > remaining)
+                        {
+                            throw new DataAccessException(
+                                DataAccessErrorKind.Validation,
+                                "Received quantity exceeds the open quantity for " + (purchaseItem.ProductName ?? "the product") + ".");
+                        }
+
                         string condition = string.IsNullOrWhiteSpace(item.Condition) ? "Good" : item.Condition.Trim();
 
                         Db.ExecuteNonQuery(

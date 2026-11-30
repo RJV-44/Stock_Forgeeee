@@ -11,9 +11,11 @@ namespace Stock_Forgeeee.Products
     {
         protected Panel pnlAlert;
         protected Label lblAlertMessage;
+        protected FileUpload fuProductImage;
         protected TextBox txtProductName;
         protected TextBox txtSKU;
         protected DropDownList ddlCategory;
+        protected DropDownList ddlBrand;
         protected DropDownList ddlUnit;
         protected TextBox txtPurchasePrice;
         protected TextBox txtSellingPrice;
@@ -40,7 +42,7 @@ namespace Stock_Forgeeee.Products
             try
             {
                 IList<Category> categories = new CategoryRepository().GetAllActive();
-                if (ddlCategory != null && categories.Count > 0)
+                if (ddlCategory != null)
                 {
                     ddlCategory.Items.Clear();
                     ddlCategory.Items.Add(new ListItem("Select category", string.Empty));
@@ -50,8 +52,19 @@ namespace Stock_Forgeeee.Products
                     }
                 }
 
+                IList<Brand> brands = new BrandRepository().GetAllActive();
+                if (ddlBrand != null)
+                {
+                    ddlBrand.Items.Clear();
+                    ddlBrand.Items.Add(new ListItem("Select brand", string.Empty));
+                    foreach (Brand brand in brands)
+                    {
+                        ddlBrand.Items.Add(new ListItem(brand.BrandName, brand.BrandId.ToString()));
+                    }
+                }
+
                 IList<Supplier> suppliers = new SupplierRepository().GetAllActive();
-                if (ddlSupplier != null && suppliers.Count > 0)
+                if (ddlSupplier != null)
                 {
                     ddlSupplier.Items.Clear();
                     ddlSupplier.Items.Add(new ListItem("Select supplier", string.Empty));
@@ -140,27 +153,36 @@ namespace Stock_Forgeeee.Products
 
             int maxStock = 100;
             if (txtMaxStock != null && !string.IsNullOrWhiteSpace(txtMaxStock.Text) &&
-                (!int.TryParse(txtMaxStock.Text.Trim(), out maxStock) || maxStock < minStock))
+                (!int.TryParse(txtMaxStock.Text.Trim(), out maxStock) || maxStock <= 0 || maxStock < minStock))
             {
-                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Maximum stock must be greater than or equal to minimum stock.");
+                WebFormHelpers.ShowAlert(pnlAlert, lblAlertMessage, "Maximum stock must be a positive integer greater than or equal to minimum stock.");
                 return;
             }
 
             try
             {
+                string imageUrl = ProductImageHelper.SaveUploadedImage(fuProductImage, Server);
+
                 int categoryId;
                 int? resolvedCategoryId = int.TryParse(ddlCategory.SelectedValue, out categoryId)
                     ? categoryId
                     : new CategoryRepository().ResolveOrCreateByName(ddlCategory.SelectedItem.Text);
 
                 int supplierId;
-                int? resolvedSupplierId = !string.IsNullOrEmpty(ddlSupplier.SelectedValue) && int.TryParse(ddlSupplier.SelectedValue, out supplierId)
+                int? resolvedSupplierId = ddlSupplier != null && !string.IsNullOrEmpty(ddlSupplier.SelectedValue) && int.TryParse(ddlSupplier.SelectedValue, out supplierId)
                     ? supplierId
                     : (int?)null;
 
-                int? brandId = txtBrand != null && !string.IsNullOrWhiteSpace(txtBrand.Text)
-                    ? new BrandRepository().ResolveOrCreateByName(txtBrand.Text)
-                    : (int?)null;
+                int? brandId = null;
+                int selectedBrandId;
+                if (txtBrand != null && !string.IsNullOrWhiteSpace(txtBrand.Text))
+                {
+                    brandId = new BrandRepository().ResolveOrCreateByName(txtBrand.Text);
+                }
+                else if (ddlBrand != null && int.TryParse(ddlBrand.SelectedValue, out selectedBrandId))
+                {
+                    brandId = selectedBrandId;
+                }
 
                 var product = new Product
                 {
@@ -175,6 +197,7 @@ namespace Stock_Forgeeee.Products
                     UnitPrice = sellingPrice,
                     ReorderLevel = minStock,
                     MaxStock = maxStock,
+                    ImageUrl = imageUrl,
                     IsActive = true
                 };
 

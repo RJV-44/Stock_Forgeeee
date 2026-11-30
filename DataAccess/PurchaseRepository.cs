@@ -184,6 +184,44 @@ namespace Stock_Forgeeee.DataAccess
                 operationName: "PurchaseRepository.GetBySupplierId");
         }
 
+        public override bool Update(Purchase entity, SqlConnection connection, SqlTransaction transaction)
+        {
+            if (entity == null) throw new ArgumentNullException("entity");
+            Purchase existing = GetById(entity.PurchaseId, connection, transaction);
+            if (existing != null &&
+                (string.Equals(existing.Status, "Received", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(existing.Status, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(existing.Status, "Returned", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new DataAccessException(
+                    DataAccessErrorKind.Validation,
+                    "A final purchase order cannot be edited.");
+            }
+
+            return base.Update(entity, connection, transaction);
+        }
+
+        public IList<Purchase> Search(string query = null, string status = null, int? supplierId = null)
+        {
+            return Db.ExecuteReader(
+                PurchaseSqlEntityMapper.SelectJoinedBase + @"
+                  WHERE (@Status IS NULL OR p.Status = @Status)
+                    AND (@SupplierId IS NULL OR p.SupplierId = @SupplierId)
+                    AND (@Pattern IS NULL
+                         OR p.PurchaseOrderNumber LIKE @Pattern
+                         OR s.SupplierName LIKE @Pattern)
+                  ORDER BY p.OrderDate DESC, p.PurchaseId DESC;",
+                Mapper.Map,
+                cmd =>
+                {
+                    cmd.AddNullableStringParameter("@Status", 30, status);
+                    cmd.AddNullableIntParameter("@SupplierId", supplierId);
+                    string trimmed = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+                    cmd.AddNullableStringParameter("@Pattern", 160, trimmed == null ? null : "%" + trimmed + "%");
+                },
+                operationName: "PurchaseRepository.Search");
+        }
+
         public int CreatePurchaseWithItems(Purchase purchase, IList<PurchaseItem> items)
         {
             if (purchase == null) throw new ArgumentNullException("purchase");
@@ -192,6 +230,20 @@ namespace Stock_Forgeeee.DataAccess
 
             return Db.ExecuteInTransaction((conn, tx) =>
             {
+                if (items != null && items.Count > 0)
+                {
+                    var productIds = new List<int>();
+                    foreach (PurchaseItem item in items)
+                        productIds.Add(item.ProductId);
+
+                    if (!new ProductRepository(Db).AreAllProductsActive(productIds, conn, tx))
+                    {
+                        throw new DataAccessException(
+                            DataAccessErrorKind.Validation,
+                            "Inactive or deleted products cannot be added to a purchase order.");
+                    }
+                }
+
                 int purchaseId = base.Add(purchase, conn, tx);
                 var itemRepo = new PurchaseItemRepository(Db);
 
@@ -214,6 +266,31 @@ namespace Stock_Forgeeee.DataAccess
 
             return Db.ExecuteInTransaction((conn, tx) =>
             {
+                Purchase existing = GetById(purchase.PurchaseId, conn, tx);
+                if (existing != null &&
+                    (string.Equals(existing.Status, "Received", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(existing.Status, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(existing.Status, "Returned", StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new DataAccessException(
+                        DataAccessErrorKind.Validation,
+                        "A final purchase order cannot be edited.");
+                }
+
+                if (items != null && items.Count > 0)
+                {
+                    var productIds = new List<int>();
+                    foreach (PurchaseItem item in items)
+                        productIds.Add(item.ProductId);
+
+                    if (!new ProductRepository(Db).AreAllProductsActive(productIds, conn, tx))
+                    {
+                        throw new DataAccessException(
+                            DataAccessErrorKind.Validation,
+                            "Inactive or deleted products cannot be included in a purchase order.");
+                    }
+                }
+
                 bool updated = base.Update(purchase, conn, tx);
                 if (!updated) return false;
 
@@ -240,6 +317,17 @@ namespace Stock_Forgeeee.DataAccess
 
         public bool UpdateStatus(int purchaseId, string status, int? approvedBy = null)
         {
+            Purchase existing = GetById(purchaseId);
+            if (existing != null &&
+                (string.Equals(existing.Status, "Received", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(existing.Status, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(existing.Status, "Returned", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new DataAccessException(
+                    DataAccessErrorKind.Validation,
+                    "A final purchase status cannot be changed.");
+            }
+
             int affected = Db.ExecuteNonQuery(
                 @"UPDATE dbo.Purchases
                   SET Status = @Status,

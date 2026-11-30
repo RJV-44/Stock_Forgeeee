@@ -170,6 +170,43 @@ namespace Stock_Forgeeee.DataAccess
                 operationName: "SaleRepository.GetByCustomerId");
         }
 
+        public override bool Update(Sale entity, SqlConnection connection, SqlTransaction transaction)
+        {
+            if (entity == null) throw new ArgumentNullException("entity");
+            Sale existing = GetById(entity.SaleId, connection, transaction);
+            if (existing != null &&
+                (string.Equals(existing.OrderStatus, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(existing.OrderStatus, "Refunded", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new DataAccessException(
+                    DataAccessErrorKind.Validation,
+                    "A cancelled or refunded sale cannot be edited.");
+            }
+
+            return base.Update(entity, connection, transaction);
+        }
+
+        public IList<Sale> Search(string query = null, string orderStatus = null, string paymentStatus = null)
+        {
+            return Db.ExecuteReader(
+                SaleSqlEntityMapper.SelectJoinedBase + @"
+                  WHERE (@OrderStatus IS NULL OR s.OrderStatus = @OrderStatus)
+                    AND (@PaymentStatus IS NULL OR s.PaymentStatus = @PaymentStatus)
+                    AND (@Pattern IS NULL
+                         OR s.InvoiceNumber LIKE @Pattern
+                         OR c.CustomerName LIKE @Pattern)
+                  ORDER BY s.SaleDate DESC, s.SaleId DESC;",
+                Mapper.Map,
+                cmd =>
+                {
+                    cmd.AddNullableStringParameter("@OrderStatus", 30, orderStatus);
+                    cmd.AddNullableStringParameter("@PaymentStatus", 30, paymentStatus);
+                    string trimmed = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+                    cmd.AddNullableStringParameter("@Pattern", 160, trimmed == null ? null : "%" + trimmed + "%");
+                },
+                operationName: "SaleRepository.Search");
+        }
+
         /// <summary>
         /// Creates a sale header, line items, optional initial payment, and deducts inventory
         /// (when OrderStatus is Confirmed/Completed) within one atomic SQL transaction.
@@ -192,6 +229,20 @@ namespace Stock_Forgeeee.DataAccess
 
             return Db.ExecuteInTransaction((conn, tx) =>
             {
+                if (items != null && items.Count > 0)
+                {
+                    var productIds = new List<int>();
+                    foreach (SaleItem item in items)
+                        productIds.Add(item.ProductId);
+
+                    if (!new ProductRepository(Db).AreAllProductsActive(productIds, conn, tx))
+                    {
+                        throw new DataAccessException(
+                            DataAccessErrorKind.Validation,
+                            "Inactive or deleted products cannot be added to a sale.");
+                    }
+                }
+
                 int saleId = base.Add(sale, conn, tx);
                 var saleItemRepo = new SaleItemRepository(Db);
                 var inventoryRepo = new InventoryRepository(Db);
@@ -203,6 +254,18 @@ namespace Stock_Forgeeee.DataAccess
                 {
                     foreach (SaleItem item in items)
                     {
+                        if (item.Quantity <= 0)
+                        {
+                            throw new DataAccessException(
+                                DataAccessErrorKind.Validation,
+                                "Sale line quantity must be greater than zero.");
+                        }
+                        if (item.UnitPrice < 0 || item.DiscountAmount < 0)
+                        {
+                            throw new DataAccessException(
+                                DataAccessErrorKind.Validation,
+                                "Sale line price and discount cannot be negative.");
+                        }
                         item.SaleId = saleId;
                         saleItemRepo.Add(item, conn, tx);
 
