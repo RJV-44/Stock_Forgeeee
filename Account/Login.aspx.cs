@@ -12,6 +12,13 @@ namespace Stock_Forgeeee.Account
             if (!IsPostBack)
             {
                 pnlAlert.Visible = false;
+
+                if (Request.QueryString["reset"] == "success")
+                {
+                    pnlAlert.Visible = true;
+                    pnlAlert.CssClass = "auth-alert-box auth-alert-success";
+                    lblAlertMessage.Text = "Your password has been reset successfully. Please log in with your new password.";
+                }
             }
         }
 
