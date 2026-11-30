@@ -76,4 +76,80 @@ $(function () {
             icon.removeClass("bi-eye-slash").addClass("bi-eye");
         }
     });
+
+    // Auto-populate and trigger page-level filters from URL parameter (?q=... or ?search=...)
+    (function () {
+        var urlParams = new URLSearchParams(window.location.search);
+        var q = urlParams.get('q') || urlParams.get('search');
+        if (!q) return;
+
+        var cleanQ = q.trim();
+        setTimeout(function () {
+            // 1. Product List
+            var prodInput = document.getElementById('prodSearchInput');
+            if (prodInput) {
+                prodInput.value = cleanQ;
+                if (typeof window.filterProductsTable === 'function') {
+                    window.filterProductsTable();
+                } else {
+                    prodInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    prodInput.dispatchEvent(new Event('keyup', { bubbles: true }));
+                }
+            }
+
+            // 2. Sales List
+            var salesInput = document.getElementById('salesSearchInput');
+            if (salesInput) {
+                salesInput.value = cleanQ;
+                if (typeof window.filterRows === 'function') {
+                    window.filterRows();
+                } else {
+                    salesInput.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            }
+
+            // 3. Supplier List
+            var suppInput = document.getElementById('suppSearchInput');
+            if (suppInput) {
+                suppInput.value = cleanQ;
+                if (typeof window.filterSuppliersTable === 'function') {
+                    window.filterSuppliersTable();
+                } else {
+                    suppInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    suppInput.dispatchEvent(new Event('keyup', { bubbles: true }));
+                }
+            }
+
+            // 4. Customer List
+            var custInput = document.getElementById('custSearchInput');
+            if (custInput) {
+                custInput.value = cleanQ;
+                if (typeof window.filterCustomerTable === 'function') {
+                    window.filterCustomerTable();
+                } else {
+                    custInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    custInput.dispatchEvent(new Event('keyup', { bubbles: true }));
+                }
+            }
+
+            // 5. Stock Movements
+            var movInput = document.getElementById('movSearchInput');
+            if (movInput) {
+                movInput.value = cleanQ;
+                if (typeof window.filterMovementsTable === 'function') {
+                    window.filterMovementsTable();
+                } else {
+                    movInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    movInput.dispatchEvent(new Event('keyup', { bubbles: true }));
+                }
+            }
+
+            // 6. Stock Overview ASP TextBox
+            var txtSearch = document.getElementById('txtSearch') || document.querySelector('input[id*="txtSearch"]');
+            if (txtSearch && !txtSearch.value) {
+                txtSearch.value = cleanQ;
+            }
+        }, 100);
+    })();
 });
+

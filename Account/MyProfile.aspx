@@ -15,7 +15,7 @@
             <div class="sf-page-subtitle">Manage your personal information and account security.</div>
         </div>
         <div class="sf-header-actions">
-            <asp:Button ID="btnSaveProfile" runat="server" Text="💾 Save Changes" CssClass="btn-primary-action" OnClick="btnSaveProfile_Click" />
+            <asp:Button ID="btnSaveProfile" runat="server" Text="Save Changes" CssClass="btn-primary-action" OnClick="btnSaveProfile_Click" />
         </div>
     </div>
 

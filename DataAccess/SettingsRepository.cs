@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Data;
 using System.Data.SqlClient;
 using Stock_Forgeeee.Models;
@@ -73,7 +73,7 @@ namespace Stock_Forgeeee.DataAccess
                 State = record.GetStringValue("State"),
                 PostalCode = record.GetStringValue("PostalCode"),
                 Gstin = record.GetStringValue("Gstin"),
-                CurrencySymbol = record.GetStringValue("CurrencySymbol") ?? "₹",
+                CurrencySymbol = NormalizeCurrencySymbol(record.GetStringValue("CurrencySymbol")),
                 DefaultTaxRate = record.GetDecimalValue("DefaultTaxRate", 18.00m),
                 UpdatedAt = record.GetDateTimeValue("UpdatedAt")
             };
@@ -90,8 +90,24 @@ namespace Stock_Forgeeee.DataAccess
             command.AddNullableStringParameter("@PostalCode", 20, entity.PostalCode);
             command.AddNullableStringParameter("@Gstin", 20, entity.Gstin);
             command.Parameters.Add("@CurrencySymbol", SqlDbType.NVarChar, 10).Value =
-                string.IsNullOrWhiteSpace(entity.CurrencySymbol) ? "₹" : entity.CurrencySymbol.Trim();
+                NormalizeCurrencySymbol(entity.CurrencySymbol);
             command.AddDecimalParameter("@DefaultTaxRate", entity.DefaultTaxRate, 5, 2);
+        }
+
+        private static string NormalizeCurrencySymbol(string value)
+        {
+            string trimmed = (value ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(trimmed) ||
+                trimmed == "?" ||
+                trimmed == "??" ||
+                trimmed == "â‚¹" ||
+                string.Equals(trimmed, "&#8377;", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "&#x20B9;", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return "₹";
+            }
+
+            return trimmed;
         }
 
         public void AddUpdateParameters(SqlCommand command, StoreSettings entity)

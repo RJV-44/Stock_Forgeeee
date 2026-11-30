@@ -53,7 +53,7 @@
                     </div>
 
                     <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 18px 20px;">
-                        <div style="font-size: 13px; font-weight: 700; color: #111827; margin-bottom: 14px;">Business &amp; Credit Terms</div>
+                        <div style="font-size: 13px; font-weight: 700; color: #111827; margin-bottom: 14px;">Business & Credit Terms</div>
                         <div style="display: flex; flex-direction: column; gap: 10px; font-size: 12.5px;">
                             <div style="display: flex; justify-content: space-between;"><span style="color: #6B7280;">Type</span><strong style="color: #111827;"><asp:Literal ID="litSupplierType" runat="server" /></strong></div>
                             <div style="display: flex; justify-content: space-between;"><span style="color: #6B7280;">GSTIN</span><strong style="color: #111827; font-family: monospace;"><asp:Literal ID="litGstin" runat="server" /></strong></div>

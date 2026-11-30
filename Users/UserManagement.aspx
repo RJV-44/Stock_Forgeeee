@@ -17,7 +17,7 @@
         <div style="display: flex; gap: 10px; align-items: center;">
             <a href="<%= ResolveUrl("~/Users/RolesPermissions.aspx") %>" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #FFFFFF; border: 1px solid #D1D5DB; color: #374151; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none;">
                 <i class="bi bi-shield-check"></i>
-                <span>Roles &amp; Permissions</span>
+                <span>Roles & Permissions</span>
             </a>
             <a href="<%= ResolveUrl("~/Users/AddUser.aspx") %>" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; background: #006C44; color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none;">
                 <i class="bi bi-plus-lg"></i>
@@ -206,7 +206,7 @@
             <div style="display: flex; align-items: center; gap: 6px;">
                 <asp:LinkButton ID="btnPrevPage" runat="server" OnClick="btnPrevPage_Click" CausesValidation="false"
                     style="padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; background: #FFFFFF; text-decoration: none; font-size: 12px;">
-                    &laquo; Prev
+                    <i class="bi bi-chevron-left"></i> Prev
                 </asp:LinkButton>
 
                 <asp:Repeater ID="rptPageNumbers" runat="server">
@@ -220,7 +220,7 @@
 
                 <asp:LinkButton ID="btnNextPage" runat="server" OnClick="btnNextPage_Click" CausesValidation="false"
                     style="padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; background: #FFFFFF; text-decoration: none; font-size: 12px;">
-                    Next &raquo;
+                    Next <i class="bi bi-chevron-right"></i>
                 </asp:LinkButton>
             </div>
         </div>

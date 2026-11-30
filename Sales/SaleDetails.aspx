@@ -121,7 +121,7 @@
             <!-- Right Column: Inventory Reservation Status, Notes & Totals -->
             <div style="display: flex; flex-direction: column; gap: 16px;">
                 <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 16px 20px;">
-                    <div style="font-size: 11px; font-weight: 700; color: #6B7280; text-transform: uppercase; margin-bottom: 10px;">INVENTORY &amp; RESERVATION STATUS</div>
+                    <div style="font-size: 11px; font-weight: 700; color: #6B7280; text-transform: uppercase; margin-bottom: 10px;">INVENTORY & RESERVATION STATUS</div>
                     <div style='border-radius: 6px; padding: 12px 14px; <%= InventoryBoxStyle %>'>
                         <div style="font-size: 13px; font-weight: 700;"><asp:Literal ID="litInventoryStatusTitle" runat="server" /></div>
                         <div style="font-size: 12px; margin-top: 3px;"><asp:Literal ID="litInventoryStatusDetail" runat="server" /></div>

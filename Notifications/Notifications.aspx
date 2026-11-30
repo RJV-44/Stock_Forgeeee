@@ -85,7 +85,7 @@
                         </div>
 
                         <div style="display: flex; align-items: center; gap: 16px;">
-                            <%# !string.IsNullOrWhiteSpace(Convert.ToString(Eval("ActionUrl"))) ? "<a href=\"" + ResolveUrl(Convert.ToString(Eval("ActionUrl"))) + "\" style=\"color:#006C44;font-size:12.5px;font-weight:600;text-decoration:none;\">View Details &rarr;</a>" : "" %>
+                            <%# !string.IsNullOrWhiteSpace(Convert.ToString(Eval("ActionUrl"))) ? "<a href=\"" + ResolveUrl(Convert.ToString(Eval("ActionUrl"))) + "\" style=\"color:#006C44;font-size:12.5px;font-weight:600;text-decoration:none;\">View Details <i class=\"bi bi-arrow-right\"></i></a>" : "" %>
 
                             <asp:LinkButton ID="btnMarkSingleRead" runat="server"
                                 Visible='<%# !Convert.ToBoolean(Eval("IsRead")) %>'

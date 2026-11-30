@@ -133,7 +133,7 @@
                     <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 20px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
                             <div style="font-size: 14px; font-weight: 700; color: #111827;">Granted Permissions</div>
-                            <a href="<%= ResolveUrl("~/Users/RolesPermissions.aspx") %>" style="font-size: 12.5px; color: #006C44; font-weight: 600; text-decoration: none;">Manage Matrix &rarr;</a>
+                            <a href="<%= ResolveUrl("~/Users/RolesPermissions.aspx") %>" style="font-size: 12.5px; color: #006C44; font-weight: 600; text-decoration: none;">Manage Matrix <i class="bi bi-arrow-right"></i></a>
                         </div>
                         <div style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto;">
                             <asp:Repeater ID="rptPermissions" runat="server">

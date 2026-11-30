@@ -1,4 +1,4 @@
-<%@ Page Title="Edit Sale" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="EditSale.aspx.cs" Inherits="Stock_Forgeeee.Sales.EditSale" %>
+﻿<%@ Page Title="Edit Sale" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="EditSale.aspx.cs" Inherits="Stock_Forgeeee.Sales.EditSale" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
     <!-- Breadcrumb -->
@@ -200,6 +200,6 @@
         <a href="<%= ResolveUrl("~/Sales/SaleDetails.aspx?id=SO-2026-0125") %>" style="display: inline-flex; align-items: center; justify-content: center; padding: 8px 20px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; font-weight: 500; color: #374151; text-decoration: none;">
             Cancel
         </a>
-        <asp:Button ID="btnSaveChanges" runat="server" Text="💾 Save Changes" OnClick="btnSaveChanges_Click" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 22px; background: #006C44; border: 1px solid #006C44; border-radius: 6px; font-size: 13px; font-weight: 600; color: #FFFFFF; cursor: pointer;" />
+        <asp:Button ID="btnSaveChanges" runat="server" Text="Save Changes" OnClick="btnSaveChanges_Click" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 22px; background: #006C44; border: 1px solid #006C44; border-radius: 6px; font-size: 13px; font-weight: 600; color: #FFFFFF; cursor: pointer;" />
     </div>
 </asp:Content>

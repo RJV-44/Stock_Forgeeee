@@ -1,4 +1,4 @@
-<%@ Page Title="Customers" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="CustomerList.aspx.cs" Inherits="Stock_Forgeeee.Customers.CustomerList" %>
+﻿<%@ Page Title="Customers" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="CustomerList.aspx.cs" Inherits="Stock_Forgeeee.Customers.CustomerList" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
     <div style="max-width: 1360px; margin: 0 auto;">
@@ -146,7 +146,7 @@
                                             </a>
                                             <div style="font-size: 11.5px; color: #6B7280; margin-top: 1px;">
                                                 <%# Server.HtmlEncode(Convert.ToString(Eval("CustomerCode") ?? ("CUST-" + Eval("CustomerId")))) %>
-                                                <%# !string.IsNullOrWhiteSpace(Convert.ToString(Eval("Email"))) ? " &bull; " + Server.HtmlEncode(Convert.ToString(Eval("Email"))) : "" %>
+                                                <%# !string.IsNullOrWhiteSpace(Convert.ToString(Eval("Email"))) ? " • " + Server.HtmlEncode(Convert.ToString(Eval("Email"))) : "" %>
                                             </div>
                                         </div>
                                     </td>
@@ -213,7 +213,7 @@
                 <div style="display: flex; align-items: center; gap: 6px;">
                     <asp:LinkButton ID="btnPrevPage" runat="server" OnClick="btnPrevPage_Click" CausesValidation="false"
                         style="padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; background: #FFFFFF; text-decoration: none; font-size: 12px;">
-                        &laquo; Prev
+                        <i class="bi bi-chevron-left"></i> Prev
                     </asp:LinkButton>
 
                     <asp:Repeater ID="rptPageNumbers" runat="server" OnItemCommand="rptPageNumbers_ItemCommand">
@@ -227,7 +227,7 @@
 
                     <asp:LinkButton ID="btnNextPage" runat="server" OnClick="btnNextPage_Click" CausesValidation="false"
                         style="padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; background: #FFFFFF; text-decoration: none; font-size: 12px;">
-                        Next &raquo;
+                        Next <i class="bi bi-chevron-right"></i>
                     </asp:LinkButton>
                 </div>
             </asp:Panel>

@@ -1,4 +1,4 @@
-<%@ Page Title="Settings" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="Settings.aspx.cs" Inherits="Stock_Forgeeee.Settings.Settings" %>
+﻿<%@ Page Title="Settings" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="Settings.aspx.cs" Inherits="Stock_Forgeeee.Settings.Settings" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
     <!-- Breadcrumb -->
@@ -28,7 +28,7 @@
     <!-- Card 1: Business Profile -->
     <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; margin-bottom: 20px; padding: 24px;">
         <div style="font-size: 15px; font-weight: 700; color: #111827; margin-bottom: 18px; display: flex; align-items: center; gap: 8px;">
-            <i class="bi bi-shop" style="color: #006C44;"></i> Business Profile &amp; Contact
+            <i class="bi bi-shop" style="color: #006C44;"></i> Business Profile & Contact
         </div>
 
         <div style="margin-bottom: 16px;">
@@ -71,7 +71,7 @@
     <!-- Card 2: GST & Tax Configuration -->
     <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; margin-bottom: 30px; padding: 24px;">
         <div style="font-size: 15px; font-weight: 700; color: #111827; margin-bottom: 18px; display: flex; align-items: center; gap: 8px;">
-            <i class="bi bi-percent" style="color: #006C44;"></i> Tax &amp; Localization
+            <i class="bi bi-percent" style="color: #006C44;"></i> Tax & Localization
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">

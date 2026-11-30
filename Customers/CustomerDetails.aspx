@@ -1,4 +1,4 @@
-<%@ Page Title="Customer Details" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="CustomerDetails.aspx.cs" Inherits="Stock_Forgeeee.Customers.CustomerDetails" %>
+﻿<%@ Page Title="Customer Details" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="CustomerDetails.aspx.cs" Inherits="Stock_Forgeeee.Customers.CustomerDetails" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
     <div style="max-width: 1360px; margin: 0 auto;">
@@ -26,7 +26,7 @@
                         <asp:Literal ID="litStatusBadge" runat="server" />
                     </div>
                     <div style="font-size: 13.5px; color: #6B7280; margin-top: 4px;">
-                        Code: <asp:Literal ID="litCustomerCode" runat="server" /> &bull; Customer information and sales activity
+                        Code: <asp:Literal ID="litCustomerCode" runat="server" /> • Customer information and sales activity
                     </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -155,7 +155,7 @@
                     <div style="padding: 16px 20px; border-bottom: 1px solid #E5E7EB; display: flex; justify-content: space-between; align-items: center;">
                         <div style="font-size: 15px; font-weight: 700; color: #111827;">Sales History</div>
                         <a href="<%= ViewAllSalesUrl %>" style="color: #006C44; font-size: 13px; font-weight: 600; text-decoration: none;">
-                            View All &rarr;
+                            View All <i class="bi bi-arrow-right"></i>
                         </a>
                     </div>
 

@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- StockForge Database Schema & Setup Script
 -- Database: StockForgeDatabse
 -- Description: Comprehensive database schema with proper data types, primary keys,
@@ -461,7 +461,7 @@ CREATE TABLE dbo.Settings
     State           NVARCHAR(50)      NULL,
     PostalCode      NVARCHAR(20)      NULL,
     Gstin           NVARCHAR(20)      NULL,
-    CurrencySymbol  NVARCHAR(10)      NOT NULL CONSTRAINT DF_Settings_CurrencySymbol DEFAULT ('₹'),
+    CurrencySymbol  NVARCHAR(10)      NOT NULL CONSTRAINT DF_Settings_CurrencySymbol DEFAULT (N'₹'),
     DefaultTaxRate  DECIMAL(5,2)      NOT NULL CONSTRAINT DF_Settings_DefaultTaxRate DEFAULT (18.00),
     UpdatedAt       DATETIME2         NOT NULL CONSTRAINT DF_Settings_UpdatedAt DEFAULT (GETDATE())
 );
@@ -623,14 +623,14 @@ GO
 
 -- Seed Settings (Store Configuration)
 INSERT INTO dbo.Settings (BusinessName, BusinessPhone, BusinessEmail, Address, City, State, PostalCode, Gstin, CurrencySymbol, DefaultTaxRate)
-VALUES ('StockForge Hardware Solutions', '+91 98765 43210', 'support@stockforge.in', 'Plot 44, GIDC Industrial Estate, Vatva', 'Ahmedabad', 'Gujarat', '382445', '24AAACC1206D1Z0', '₹', 18.00);
+VALUES (N'StockForge Hardware Solutions', N'+91 98765 43210', N'support@stockforge.in', N'Plot 44, GIDC Industrial Estate, Vatva', N'Ahmedabad', N'Gujarat', N'382445', N'24AAACC1206D1Z0', N'₹', 18.00);
 GO
 
 -- Seed Notifications
 INSERT INTO dbo.Notifications (UserId, Title, Message, Type, IsRead, ActionUrl) VALUES
-    (1, 'Low Stock Alert', 'Bosch 10mm Impact Drill stock is below reorder threshold (only 2 left).', 'Low Stock', 0, '~/Products/ProductList.aspx'),
-    (1, 'New Purchase Order Received', 'PO-2026-0048 goods arrived from ABC Hardware Suppliers.', 'Purchase', 0, '~/Purchases/ReceivePurchase.aspx'),
-    (1, 'Payment Received', 'Invoice SO-2026-0125 payment of ₹7,647.00 settled via UPI.', 'Sales', 1, '~/Sales/SalesList.aspx');
+    (1, N'Low Stock Alert', N'Bosch 10mm Impact Drill stock is below reorder threshold (only 2 left).', N'Low Stock', 0, N'~/Products/ProductList.aspx'),
+    (1, N'New Purchase Order Received', N'PO-2026-0048 goods arrived from ABC Hardware Suppliers.', N'Purchase', 0, N'~/Purchases/ReceivePurchase.aspx'),
+    (1, N'Payment Received', N'Invoice SO-2026-0125 payment of ₹7,647.00 settled via UPI.', N'Sales', 1, N'~/Sales/SalesList.aspx');
 GO
 
 -- Seed Store Registrations

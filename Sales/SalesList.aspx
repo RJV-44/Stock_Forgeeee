@@ -1,4 +1,4 @@
-<%@ Page Title="Sales" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="SalesList.aspx.cs" Inherits="Stock_Forgeeee.Sales.SalesList" %>
+﻿<%@ Page Title="Sales" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="SalesList.aspx.cs" Inherits="Stock_Forgeeee.Sales.SalesList" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
     <!-- Breadcrumb -->
@@ -204,7 +204,7 @@
             <div style="display: flex; align-items: center; gap: 6px;">
                 <asp:LinkButton ID="btnPrevPage" runat="server" OnClick="btnPrevPage_Click" CausesValidation="false"
                     style="padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; background: #FFFFFF; text-decoration: none; font-size: 12px;">
-                    &laquo; Prev
+                    <i class="bi bi-chevron-left"></i> Prev
                 </asp:LinkButton>
 
                 <asp:Repeater ID="rptPageNumbers" runat="server">
@@ -218,7 +218,7 @@
 
                 <asp:LinkButton ID="btnNextPage" runat="server" OnClick="btnNextPage_Click" CausesValidation="false"
                     style="padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; background: #FFFFFF; text-decoration: none; font-size: 12px;">
-                    Next &raquo;
+                    Next <i class="bi bi-chevron-right"></i>
                 </asp:LinkButton>
             </div>
         </div>
