@@ -158,6 +158,40 @@
         .bottom-link a:hover {
             color: #111827;
         }
+        .auth-alert-danger {
+            background: #FEF2F2 !important;
+            border-color: #FECACA !important;
+            color: #B91C1C !important;
+        }
+        .auth-alert-success {
+            background: #EAF8EF !important;
+            border-color: #BBF7D0 !important;
+            color: #15803D !important;
+        }
+        .otp-input {
+            letter-spacing: 6px;
+            font-size: 20px;
+            text-align: center;
+            font-weight: 700;
+        }
+        .step-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #E8F7ED;
+            color: #006C44;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+        .hint-text {
+            font-size: 11.5px;
+            color: #6B7280;
+            margin-top: 4px;
+        }
     </style>
 </head>
 <body>
@@ -241,29 +275,66 @@
                 <div></div>
             </div>
 
-            <!-- Right Panel (Form matching Screenshot 4) -->
+            <!-- Right Panel -->
             <div class="right-panel">
-                <div class="form-header">
-                    <h1>Forgot Password?</h1>
-                    <p>Enter your email address and we'll send you a link to reset your password.</p>
-                </div>
-
                 <!-- Alert Feedback -->
-                <asp:Panel ID="pnlAlert" runat="server" Visible="false" style="background: #EAF8EF; border: 1px solid #BBF7D0; color: #15803D; padding: 10px 14px; border-radius: 6px; margin-bottom: 20px; font-size: 13px; display: flex; align-items: center; gap: 8px;">
-                    <i class="bi bi-check-circle-fill"></i>
+                <asp:Panel ID="pnlAlert" runat="server" Visible="false" style="padding: 10px 14px; border-radius: 6px; margin-bottom: 20px; font-size: 13px; display: flex; align-items: center; gap: 8px;">
+                    <i class="bi bi-info-circle-fill"></i>
                     <asp:Label ID="lblAlertMessage" runat="server"></asp:Label>
                 </asp:Panel>
 
-                <!-- Email Input -->
-                <div class="input-group">
-                    <label class="input-label" for="txtEmail">Email Address</label>
-                    <asp:TextBox ID="txtEmail" runat="server" CssClass="form-input" placeholder="Enter your email"></asp:TextBox>
-                    <asp:RequiredFieldValidator ID="rfvEmail" runat="server" ControlToValidate="txtEmail" ErrorMessage="Email is required" EnableClientScript="false" ForeColor="#DC2626" Display="Dynamic" style="font-size: 12px; margin-top: 4px; display: block;"></asp:RequiredFieldValidator>
-                    <asp:RegularExpressionValidator ID="revEmail" runat="server" ControlToValidate="txtEmail" ValidationExpression="^\w+([-+.']\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$" ErrorMessage="Enter a valid email address." EnableClientScript="false" ForeColor="#DC2626" Display="Dynamic" style="font-size: 12px; margin-top: 4px; display: block;"></asp:RegularExpressionValidator>
-                </div>
+                <!-- STEP 1: Request OTP -->
+                <asp:Panel ID="pnlStepEmail" runat="server">
+                    <span class="step-badge"><i class="bi bi-shield-lock"></i> Step 1 of 2</span>
+                    <div class="form-header">
+                        <h1>Forgot Password?</h1>
+                        <p>Enter your registered email address to receive a 6-digit verification code.</p>
+                    </div>
 
-                <!-- Submit Button -->
-                <asp:Button ID="btnSendResetLink" runat="server" Text="Send Reset Link" OnClick="btnSendResetLink_Click" CssClass="btn-submit" />
+                    <div class="input-group">
+                        <label class="input-label" for="txtEmail">Email Address</label>
+                        <asp:TextBox ID="txtEmail" runat="server" CssClass="form-input" placeholder="Enter your email" TextMode="Email"></asp:TextBox>
+                        <asp:RequiredFieldValidator ID="rfvEmail" runat="server" ControlToValidate="txtEmail" ValidationGroup="EmailGroup" ErrorMessage="Email is required" EnableClientScript="false" ForeColor="#DC2626" Display="Dynamic" style="font-size: 12px; margin-top: 4px; display: block;"></asp:RequiredFieldValidator>
+                    </div>
+
+                    <asp:Button ID="btnSendOtp" runat="server" Text="Send Verification Code" ValidationGroup="EmailGroup" OnClick="btnSendOtp_Click" CssClass="btn-submit" />
+                </asp:Panel>
+
+                <!-- STEP 2: Enter OTP & New Password -->
+                <asp:Panel ID="pnlStepReset" runat="server" Visible="false">
+                    <span class="step-badge"><i class="bi bi-key-fill"></i> Step 2 of 2</span>
+                    <div class="form-header">
+                        <h1>Verify & Reset Password</h1>
+                        <p>Enter the 6-digit OTP sent to <strong style="color: #111827;"><asp:Literal ID="litTargetEmail" runat="server"></asp:Literal></strong>.</p>
+                    </div>
+
+                    <div class="input-group" style="margin-bottom: 16px;">
+                        <label class="input-label" for="txtOtp">6-Digit Verification Code</label>
+                        <asp:TextBox ID="txtOtp" runat="server" CssClass="form-input otp-input" MaxLength="6" placeholder="000000" autocomplete="off"></asp:TextBox>
+                        <asp:RequiredFieldValidator ID="rfvOtp" runat="server" ControlToValidate="txtOtp" ValidationGroup="ResetGroup" ErrorMessage="Verification code is required" EnableClientScript="false" ForeColor="#DC2626" Display="Dynamic" style="font-size: 12px; margin-top: 4px; display: block;"></asp:RequiredFieldValidator>
+                    </div>
+
+                    <div class="input-group" style="margin-bottom: 16px;">
+                        <label class="input-label" for="txtNewPassword">New Password</label>
+                        <asp:TextBox ID="txtNewPassword" runat="server" CssClass="form-input" TextMode="Password" placeholder="Enter new password"></asp:TextBox>
+                        <div class="hint-text">Minimum 8 characters with upper, lower, number, and special character.</div>
+                        <asp:RequiredFieldValidator ID="rfvNewPassword" runat="server" ControlToValidate="txtNewPassword" ValidationGroup="ResetGroup" ErrorMessage="New password is required" EnableClientScript="false" ForeColor="#DC2626" Display="Dynamic" style="font-size: 12px; margin-top: 4px; display: block;"></asp:RequiredFieldValidator>
+                    </div>
+
+                    <div class="input-group" style="margin-bottom: 24px;">
+                        <label class="input-label" for="txtConfirmPassword">Confirm New Password</label>
+                        <asp:TextBox ID="txtConfirmPassword" runat="server" CssClass="form-input" TextMode="Password" placeholder="Re-enter new password"></asp:TextBox>
+                        <asp:RequiredFieldValidator ID="rfvConfirmPassword" runat="server" ControlToValidate="txtConfirmPassword" ValidationGroup="ResetGroup" ErrorMessage="Please confirm your password" EnableClientScript="false" ForeColor="#DC2626" Display="Dynamic" style="font-size: 12px; margin-top: 4px; display: block;"></asp:RequiredFieldValidator>
+                    </div>
+
+                    <asp:Button ID="btnVerifyAndReset" runat="server" Text="Reset Password" ValidationGroup="ResetGroup" OnClick="btnVerifyAndReset_Click" CssClass="btn-submit" />
+
+                    <div style="text-align: center; margin-top: 14px;">
+                        <asp:LinkButton ID="btnResendOtp" runat="server" OnClick="btnResendOtp_Click" CausesValidation="false" style="font-size: 12.5px; color: #006C44; font-weight: 600; text-decoration: none;">
+                            <i class="bi bi-arrow-repeat"></i> Resend Code or Change Email
+                        </asp:LinkButton>
+                    </div>
+                </asp:Panel>
 
                 <!-- Bottom Link -->
                 <div class="bottom-link">
