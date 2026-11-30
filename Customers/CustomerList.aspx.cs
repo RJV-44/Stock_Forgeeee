@@ -29,6 +29,7 @@ namespace Stock_Forgeeee.Customers
 
         protected Repeater rptCustomers;
         protected Panel pnlNoCustomers;
+        protected Panel pnlPagination;
         protected LinkButton btnPrevPage;
         protected LinkButton btnNextPage;
         protected Repeater rptPageNumbers;
@@ -95,6 +96,16 @@ namespace Stock_Forgeeee.Customers
             if (CurrentPage < TotalPages)
             {
                 CurrentPage++;
+                BindCustomers();
+            }
+        }
+
+        protected void rptPageNumbers_ItemCommand(object source, RepeaterCommandEventArgs e)
+        {
+            int targetPage;
+            if (e.CommandName == "Page" && int.TryParse(Convert.ToString(e.CommandArgument), out targetPage))
+            {
+                CurrentPage = targetPage;
                 BindCustomers();
             }
         }
@@ -227,9 +238,22 @@ namespace Stock_Forgeeee.Customers
                     rptCustomers.DataBind();
                 }
                 if (pnlNoCustomers != null) pnlNoCustomers.Visible = result.Items.Count == 0;
+                if (pnlPagination != null) pnlPagination.Visible = FilteredCount > 0;
 
-                if (btnPrevPage != null) btnPrevPage.Enabled = CurrentPage > 1;
-                if (btnNextPage != null) btnNextPage.Enabled = CurrentPage < TotalPages;
+                if (btnPrevPage != null)
+                {
+                    btnPrevPage.Enabled = CurrentPage > 1;
+                    btnPrevPage.Style["opacity"] = CurrentPage > 1 ? "1" : "0.45";
+                    btnPrevPage.Style["cursor"] = CurrentPage > 1 ? "pointer" : "default";
+                    btnPrevPage.Style["pointer-events"] = CurrentPage > 1 ? "auto" : "none";
+                }
+                if (btnNextPage != null)
+                {
+                    btnNextPage.Enabled = CurrentPage < TotalPages;
+                    btnNextPage.Style["opacity"] = CurrentPage < TotalPages ? "1" : "0.45";
+                    btnNextPage.Style["cursor"] = CurrentPage < TotalPages ? "pointer" : "default";
+                    btnNextPage.Style["pointer-events"] = CurrentPage < TotalPages ? "auto" : "none";
+                }
 
                 var pages = new List<int>();
                 for (int i = 1; i <= TotalPages; i++) pages.Add(i);

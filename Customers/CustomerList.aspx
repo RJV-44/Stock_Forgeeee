@@ -206,7 +206,7 @@
             </asp:Panel>
 
             <!-- Pagination Bar -->
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-top: 1px solid #E5E7EB; background: #FFFFFF; font-size: 13px; color: #6B7280; flex-wrap: wrap; gap: 10px;">
+            <asp:Panel ID="pnlPagination" runat="server" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-top: 1px solid #E5E7EB; background: #FFFFFF; font-size: 13px; color: #6B7280; flex-wrap: wrap; gap: 10px;">
                 <div>
                     Showing <strong><%= StartRowIndex %></strong> to <strong><%= EndRowIndex %></strong> of <strong><%= FilteredCount %></strong> customers
                 </div>
@@ -216,9 +216,9 @@
                         &laquo; Prev
                     </asp:LinkButton>
 
-                    <asp:Repeater ID="rptPageNumbers" runat="server">
+                    <asp:Repeater ID="rptPageNumbers" runat="server" OnItemCommand="rptPageNumbers_ItemCommand">
                         <ItemTemplate>
-                            <asp:LinkButton ID="btnPage" runat="server" OnClick="PageNumber_Click" CausesValidation="false"
+                            <asp:LinkButton ID="btnPage" runat="server" CommandName="Page" OnClick="PageNumber_Click" CausesValidation="false"
                                 CommandArgument='<%# Container.DataItem %>'
                                 Text='<%# Container.DataItem %>'
                                 style='<%# Convert.ToInt32(Container.DataItem) == CurrentPage ? "padding: 6px 12px; border: 1px solid #006C44; border-radius: 6px; color: #FFFFFF; background: #006C44; font-weight: 600; text-decoration: none; font-size: 12px;" : "padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; background: #FFFFFF; text-decoration: none; font-size: 12px;" %>' />
@@ -230,7 +230,7 @@
                         Next &raquo;
                     </asp:LinkButton>
                 </div>
-            </div>
+            </asp:Panel>
         </div>
     </div>
 </asp:Content>
