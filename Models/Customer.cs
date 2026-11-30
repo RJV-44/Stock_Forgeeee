@@ -23,5 +23,21 @@ namespace Stock_Forgeeee.Models
         public bool IsActive { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
+
+        // Aggregated summary fields
+        public int TotalSalesCount { get; set; }
+        public decimal TotalSpent { get; set; }
+        public decimal OutstandingBalance { get; set; }
+        public DateTime? LastPurchaseDate { get; set; }
+    }
+
+    public class CustomerFinancialSummary
+    {
+        public int CustomerId { get; set; }
+        public int TotalSalesCount { get; set; }
+        public decimal TotalSpent { get; set; }
+        public decimal TotalPaid { get; set; }
+        public decimal OutstandingBalance { get; set; }
+        public DateTime? LastPurchaseDate { get; set; }
     }
 }
