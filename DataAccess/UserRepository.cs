@@ -237,5 +237,118 @@ namespace Stock_Forgeeee.DataAccess
             }
             return base.Delete(id, connection, transaction);
         }
+
+        public UserSearchResult GetPagedSummaries(
+            string query,
+            int? roleId,
+            string statusFilter,
+            string sortOrder,
+            int pageNumber,
+            int pageSize)
+        {
+            var result = new UserSearchResult();
+            int offset = Math.Max(0, (pageNumber - 1) * pageSize);
+
+            using (SqlConnection conn = Db.CreateConnection())
+            {
+                conn.Open();
+
+                result.TotalUsers = Convert.ToInt32(Db.ExecuteScalar(
+                    "SELECT COUNT(*) FROM dbo.Users;",
+                    null, conn, null, "UserRepository.GetPagedSummaries.Total"));
+
+                result.ActiveUsers = Convert.ToInt32(Db.ExecuteScalar(
+                    "SELECT COUNT(*) FROM dbo.Users WHERE IsActive = 1;",
+                    null, conn, null, "UserRepository.GetPagedSummaries.Active"));
+
+                result.InactiveUsers = result.TotalUsers - result.ActiveUsers;
+
+                result.AdminUsers = Convert.ToInt32(Db.ExecuteScalar(
+                    @"SELECT COUNT(*) FROM dbo.Users u
+                      INNER JOIN dbo.Roles r ON r.RoleId = u.RoleId
+                      WHERE r.RoleName = N'System Admin' AND u.IsActive = 1;",
+                    null, conn, null, "UserRepository.GetPagedSummaries.Admins"));
+
+                bool? isActiveFilter = null;
+                if (string.Equals(statusFilter, "Active", StringComparison.OrdinalIgnoreCase))
+                    isActiveFilter = true;
+                else if (string.Equals(statusFilter, "Inactive", StringComparison.OrdinalIgnoreCase))
+                    isActiveFilter = false;
+
+                string orderClause;
+                switch ((sortOrder ?? string.Empty).ToLowerInvariant())
+                {
+                    case "name_desc":
+                        orderClause = "ORDER BY u.FullName DESC, u.UserId DESC";
+                        break;
+                    case "recent":
+                        orderClause = "ORDER BY u.CreatedAt DESC, u.UserId DESC";
+                        break;
+                    case "login_desc":
+                        orderClause = "ORDER BY u.LastLoginAt DESC, u.UserId DESC";
+                        break;
+                    case "name_asc":
+                    default:
+                        orderClause = "ORDER BY u.FullName ASC, u.UserId ASC";
+                        break;
+                }
+
+                string whereSql = @"
+                    WHERE (@RoleId IS NULL OR u.RoleId = @RoleId)
+                      AND (@IsActive IS NULL OR u.IsActive = @IsActive)
+                      AND (@Pattern IS NULL
+                           OR u.FullName LIKE @Pattern
+                           OR u.Email LIKE @Pattern
+                           OR u.Phone LIKE @Pattern
+                           OR r.RoleName LIKE @Pattern)";
+
+                result.FilteredCount = Convert.ToInt32(Db.ExecuteScalar(
+                    @"SELECT COUNT(*) FROM dbo.Users u
+                      INNER JOIN dbo.Roles r ON r.RoleId = u.RoleId " + whereSql + ";",
+                    cmd => BindUserFilterParams(cmd, query, roleId, isActiveFilter),
+                    conn,
+                    null,
+                    "UserRepository.GetPagedSummaries.Count"));
+
+                result.Items = Db.ExecuteReader(
+                    UserSqlEntityMapper.SelectJoinedBase + " " + whereSql + " " + orderClause +
+                    " OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;",
+                    Mapper.Map,
+                    cmd =>
+                    {
+                        BindUserFilterParams(cmd, query, roleId, isActiveFilter);
+                        cmd.Parameters.Add("@Offset", SqlDbType.Int).Value = offset;
+                        cmd.Parameters.Add("@PageSize", SqlDbType.Int).Value = pageSize;
+                    },
+                    existingConnection: conn,
+                    operationName: "UserRepository.GetPagedSummaries.List");
+            }
+
+            return result;
+        }
+
+        private static void BindUserFilterParams(
+            SqlCommand cmd,
+            string query,
+            int? roleId,
+            bool? isActive)
+        {
+            cmd.AddNullableIntParameter("@RoleId", roleId);
+            cmd.Parameters.Add("@IsActive", SqlDbType.Bit).Value =
+                isActive.HasValue ? (object)isActive.Value : DBNull.Value;
+
+            string trimmed = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+            cmd.AddNullableStringParameter("@Pattern", 160, trimmed == null ? null : "%" + trimmed + "%");
+        }
+    }
+
+    public sealed class UserSearchResult
+    {
+        public int TotalUsers { get; set; }
+        public int ActiveUsers { get; set; }
+        public int InactiveUsers { get; set; }
+        public int AdminUsers { get; set; }
+        public int FilteredCount { get; set; }
+        public IList<User> Items { get; set; } = new List<User>();
     }
 }
