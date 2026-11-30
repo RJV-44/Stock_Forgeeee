@@ -1,4 +1,4 @@
-<%@ Page Title="Roles & Permissions" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="RolesPermissions.aspx.cs" Inherits="Stock_Forgeeee.Users.RolesPermissions" %>
+﻿<%@ Page Title="Roles & Permissions" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="RolesPermissions.aspx.cs" Inherits="Stock_Forgeeee.Users.RolesPermissions" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
     <div style="max-width: 1200px; margin: 0 auto;">

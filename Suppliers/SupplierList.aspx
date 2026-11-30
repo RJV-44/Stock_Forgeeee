@@ -107,7 +107,7 @@
                     <thead>
                         <tr style="background: #F9FAFB; border-bottom: 1px solid #E5E7EB;">
                             <th style="padding: 13px 20px; font-size: 12px; font-weight: 600; color: #374151;">Supplier</th>
-                            <th style="padding: 13px 16px; font-size: 12px; font-weight: 600; color: #374151;">Contact &amp; Phone</th>
+                            <th style="padding: 13px 16px; font-size: 12px; font-weight: 600; color: #374151;">Contact & Phone</th>
                             <th style="padding: 13px 16px; font-size: 12px; font-weight: 600; color: #374151;">Type / Terms</th>
                             <th style="padding: 13px 14px; font-size: 12px; font-weight: 600; color: #374151; text-align: center;">Products</th>
                             <th style="padding: 13px 14px; font-size: 12px; font-weight: 600; color: #374151; text-align: center;">POs</th>

@@ -1,4 +1,4 @@
-<%@ Page Title="Receive Purchase" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="ReceivePurchase.aspx.cs" Inherits="Stock_Forgeeee.Purchases.ReceivePurchase" %>
+﻿<%@ Page Title="Receive Purchase" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="ReceivePurchase.aspx.cs" Inherits="Stock_Forgeeee.Purchases.ReceivePurchase" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
     <div style="max-width: 1280px; margin: 0 auto;">

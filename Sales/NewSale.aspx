@@ -25,7 +25,7 @@
             <a href="<%= ResolveUrl("~/Sales/SalesList.aspx") %>" style="display: inline-flex; align-items: center; padding: 7px 16px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; font-weight: 500; color: #374151; text-decoration: none;">
                 Cancel
             </a>
-            <asp:Button ID="btnCreateSale" runat="server" Text="💾 Save Sale" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 18px; background: #006C44; border: 1px solid #006C44; border-radius: 6px; font-size: 13px; font-weight: 600; color: #FFFFFF; cursor: pointer;" OnClick="btnCreateSale_Click" />
+            <asp:Button ID="btnCreateSale" runat="server" Text="Save Sale" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 18px; background: #006C44; border: 1px solid #006C44; border-radius: 6px; font-size: 13px; font-weight: 600; color: #FFFFFF; cursor: pointer;" OnClick="btnCreateSale_Click" />
         </div>
     </div>
 

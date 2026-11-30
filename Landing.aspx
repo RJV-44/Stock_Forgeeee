@@ -1,4 +1,4 @@
-<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="Landing.aspx.cs" Inherits="Stock_Forgeeee.Landing" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="Landing.aspx.cs" Inherits="Stock_Forgeeee.Landing" %>
 
 <!DOCTYPE html>
 <html lang="en">

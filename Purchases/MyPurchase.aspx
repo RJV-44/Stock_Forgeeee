@@ -67,7 +67,7 @@
         <!-- Purchase Transactions Table Card -->
         <div class="sf-table-card">
             <div class="sf-table-header">
-                <div class="sf-table-title">Purchase Orders &amp; History</div>
+                <div class="sf-table-title">Purchase Orders & History</div>
                 <div class="sf-table-subtitle">Search by PO number or supplier, filter by status, payment state, and order dates.</div>
             </div>
 

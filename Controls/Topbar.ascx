@@ -302,7 +302,7 @@
                 return item.type === 'action' || item.title === 'Steel Ball Bearing' || item.title === 'SO-2026-0124';
             }).slice(0, 7);
 
-            var html = '<div class="sf-search-cat-title"><span>⚡ Quick Shortcuts & Pages</span><span>Jump directly</span></div>';
+            var html = '<div class="sf-search-cat-title"><span><i class="bi bi-lightning-charge"></i> Quick Shortcuts & Pages</span><span>Jump directly</span></div>';
             shortcuts.forEach(function (item, idx) {
                 html += renderItemHtml(item, '', idx);
             });
@@ -329,7 +329,7 @@
                     </div>
                     <div style="margin-top: 12px;">
                         <button type="button" onclick="goToCatalogSearch()" style="padding: 6px 14px; background: #006C44; color: #FFFFFF; border: none; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer;">
-                            Search in Hardware Catalog &rarr;
+                            Search in Hardware Catalog <i class="bi bi-arrow-right"></i>
                         </button>
                     </div>
                 </div>
@@ -347,28 +347,28 @@
         var itemCounter = 0;
 
         if (products.length > 0) {
-            html += '<div class="sf-search-cat-title"><span>📦 Products & Inventory</span><span>' + products.length + ' found</span></div>';
+            html += '<div class="sf-search-cat-title"><span><i class="bi bi-box-seam"></i> Products & Inventory</span><span>' + products.length + ' found</span></div>';
             products.forEach(function (item) {
                 html += renderItemHtml(item, cleanQ, itemCounter++);
             });
         }
 
         if (orders.length > 0) {
-            html += '<div class="sf-search-cat-title"><span>🧾 Orders & Invoices</span><span>' + orders.length + ' found</span></div>';
+            html += '<div class="sf-search-cat-title"><span><i class="bi bi-receipt"></i> Orders & Invoices</span><span>' + orders.length + ' found</span></div>';
             orders.forEach(function (item) {
                 html += renderItemHtml(item, cleanQ, itemCounter++);
             });
         }
 
         if (contacts.length > 0) {
-            html += '<div class="sf-search-cat-title"><span>👥 Customers & Suppliers</span><span>' + contacts.length + ' found</span></div>';
+            html += '<div class="sf-search-cat-title"><span><i class="bi bi-people"></i> Customers & Suppliers</span><span>' + contacts.length + ' found</span></div>';
             contacts.forEach(function (item) {
                 html += renderItemHtml(item, cleanQ, itemCounter++);
             });
         }
 
         if (actions.length > 0) {
-            html += '<div class="sf-search-cat-title"><span>⚡ Navigation & Quick Actions</span><span>' + actions.length + ' found</span></div>';
+            html += '<div class="sf-search-cat-title"><span><i class="bi bi-lightning-charge"></i> Navigation & Quick Actions</span><span>' + actions.length + ' found</span></div>';
             actions.forEach(function (item) {
                 html += renderItemHtml(item, cleanQ, itemCounter++);
             });

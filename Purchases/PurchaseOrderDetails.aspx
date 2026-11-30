@@ -178,7 +178,7 @@
                 <!-- Right Column: Financial Totals & Record Payment -->
                 <div style="display: flex; flex-direction: column; gap: 16px;">
                     <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 20px;">
-                        <div style="font-size: 14px; font-weight: 700; color: #111827; margin-bottom: 14px;">Financial &amp; Payable Summary</div>
+                        <div style="font-size: 14px; font-weight: 700; color: #111827; margin-bottom: 14px;">Financial & Payable Summary</div>
                         <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: #4B5563;"><span>Subtotal</span><strong><asp:Literal ID="litSubTotal" runat="server" /></strong></div>
                         <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: #DC2626;"><span>Discount</span><strong><asp:Literal ID="litDiscount" runat="server" /></strong></div>
                         <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: #4B5563; border-bottom: 1px solid #E5E7EB; padding-bottom: 10px;"><span>Tax</span><strong><asp:Literal ID="litTax" runat="server" /></strong></div>

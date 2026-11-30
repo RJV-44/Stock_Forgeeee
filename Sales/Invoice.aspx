@@ -1,4 +1,4 @@
-<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="Invoice.aspx.cs" Inherits="Stock_Forgeeee.Sales.Invoice" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="Invoice.aspx.cs" Inherits="Stock_Forgeeee.Sales.Invoice" %>
 
 <!DOCTYPE html>
 <html lang="en">
