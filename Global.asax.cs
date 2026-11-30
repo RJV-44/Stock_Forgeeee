@@ -1,4 +1,5 @@
 using System;
+using System.Configuration;
 using System.Data.SqlClient;
 using System.Web;
 using Stock_Forgeeee.DataAccess;
@@ -20,6 +21,15 @@ namespace Stock_Forgeeee
         {
             HttpContext context = HttpContext.Current;
             if (context == null)
+                return;
+
+            EnforceProductionHttps(context);
+        }
+
+        protected void Application_AcquireRequestState(object sender, EventArgs e)
+        {
+            HttpContext context = HttpContext.Current;
+            if (context == null || context.Request == null)
                 return;
 
             string path = context.Request.AppRelativeCurrentExecutionFilePath;
@@ -49,7 +59,8 @@ namespace Stock_Forgeeee
                 context.Response.Redirect(
                     context.Response.ApplyAppPathModifier("~/Account/Login.aspx") +
                     "?ReturnUrl=" + context.Server.UrlEncode(context.Request.RawUrl),
-                    true);
+                    false);
+                context.ApplicationInstance.CompleteRequest();
                 return;
             }
 
@@ -59,28 +70,32 @@ namespace Stock_Forgeeee
 
             if (path.IndexOf("/users/", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                context.Response.Redirect("~/Dashboard.aspx?denied=1", true);
+                context.Response.Redirect("~/Dashboard.aspx?denied=1", false);
+                context.ApplicationInstance.CompleteRequest();
                 return;
             }
 
             if (path.IndexOf("/settings/", StringComparison.OrdinalIgnoreCase) >= 0 &&
                 !IsManager(role))
             {
-                context.Response.Redirect("~/Dashboard.aspx?denied=1", true);
+                context.Response.Redirect("~/Dashboard.aspx?denied=1", false);
+                context.ApplicationInstance.CompleteRequest();
                 return;
             }
 
             if (path.IndexOf("/purchases/", StringComparison.OrdinalIgnoreCase) >= 0 &&
                 !ReportAccessGuard.HasPurchasesAccess(context.Session))
             {
-                context.Response.Redirect("~/Dashboard.aspx?denied=1", true);
+                context.Response.Redirect("~/Dashboard.aspx?denied=1", false);
+                context.ApplicationInstance.CompleteRequest();
                 return;
             }
 
             if (path.IndexOf("/reports/", StringComparison.OrdinalIgnoreCase) >= 0 &&
                 !ReportAccessGuard.HasReportsAccess(context.Session))
             {
-                context.Response.Redirect("~/Dashboard.aspx?denied=1", true);
+                context.Response.Redirect("~/Dashboard.aspx?denied=1", false);
+                context.ApplicationInstance.CompleteRequest();
             }
         }
 
@@ -110,6 +125,71 @@ namespace Stock_Forgeeee
                     false);
                 context.ApplicationInstance.CompleteRequest();
             }
+        }
+
+        public static bool IsHttpsRequest(HttpRequest request)
+        {
+            if (request == null)
+                return false;
+
+            if (request.IsSecureConnection)
+                return true;
+
+            string forwardedProto = request.Headers["X-Forwarded-Proto"];
+            return string.Equals(forwardedProto, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsHttpsEnforcementEnabled(HttpContext context)
+        {
+            string setting = ConfigurationManager.AppSettings["EnforceHttps"];
+            if (!string.IsNullOrWhiteSpace(setting))
+            {
+                bool configured;
+                if (bool.TryParse(setting.Trim(), out configured))
+                    return configured;
+            }
+
+            return context != null && !context.IsDebuggingEnabled && !context.Request.IsLocal;
+        }
+
+        private static bool EnforceProductionHttps(HttpContext context)
+        {
+            if (context == null || context.Request == null)
+                return false;
+
+            if (IsHttpsRequest(context.Request))
+            {
+                int maxAgeSeconds = 31536000;
+                string rawMaxAge = ConfigurationManager.AppSettings["HstsMaxAgeSeconds"];
+                int parsedMaxAge;
+                if (!string.IsNullOrWhiteSpace(rawMaxAge) &&
+                    int.TryParse(rawMaxAge.Trim(), out parsedMaxAge) &&
+                    parsedMaxAge >= 0)
+                {
+                    maxAgeSeconds = parsedMaxAge;
+                }
+
+                if (maxAgeSeconds > 0 && IsHttpsEnforcementEnabled(context))
+                {
+                    context.Response.Headers["Strict-Transport-Security"] =
+                        "max-age=" + maxAgeSeconds + "; includeSubDomains";
+                }
+                return false;
+            }
+
+            if (!IsHttpsEnforcementEnabled(context))
+                return false;
+
+            var httpsUrl = new UriBuilder(context.Request.Url)
+            {
+                Scheme = Uri.UriSchemeHttps,
+                Port = -1
+            };
+
+            context.Response.StatusCode = 301;
+            context.Response.RedirectLocation = httpsUrl.Uri.AbsoluteUri;
+            context.ApplicationInstance.CompleteRequest();
+            return true;
         }
 
         private static bool IsAdmin(string role)

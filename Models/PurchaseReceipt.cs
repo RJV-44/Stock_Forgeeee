@@ -14,6 +14,7 @@ namespace Stock_Forgeeee.Models
         public int TotalReceivedQty { get; set; }
         public int GoodQuantity { get; set; }
         public int DamagedQuantity { get; set; }
+        public int RejectedQuantity { get; set; }
         public DateTime CreatedAt { get; set; }
 
         // Joined display fields
@@ -29,6 +30,7 @@ namespace Stock_Forgeeee.Models
         public int ProductId { get; set; }
         public int QuantityReceived { get; set; }
         public string Condition { get; set; }
+        public string RejectionReason { get; set; }
 
         // Joined display fields
         public string Sku { get; set; }

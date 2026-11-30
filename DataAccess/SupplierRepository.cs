@@ -236,5 +236,225 @@ namespace Stock_Forgeeee.DataAccess
 
             return base.Update(entity, connection, transaction);
         }
+
+        public SupplierSearchResult GetPagedSummaries(
+            string query = null,
+            string statusFilter = null,
+            string supplierType = null,
+            string sortBy = "name_asc",
+            int pageNumber = 1,
+            int pageSize = 10)
+        {
+            if (pageNumber < 1) pageNumber = 1;
+            if (pageSize < 1) pageSize = 10;
+            int offset = (pageNumber - 1) * pageSize;
+
+            ProcurementSchemaHelper.EnsureSchema(Db);
+            var result = new SupplierSearchResult();
+
+            string orderClause;
+            switch ((sortBy ?? "name_asc").ToLowerInvariant())
+            {
+                case "name_desc":
+                    orderClause = "ORDER BY s.SupplierName DESC";
+                    break;
+                case "products_desc":
+                    orderClause = "ORDER BY ProductsSuppliedCount DESC, s.SupplierName ASC";
+                    break;
+                case "products_asc":
+                    orderClause = "ORDER BY ProductsSuppliedCount ASC, s.SupplierName ASC";
+                    break;
+                case "payable_desc":
+                    orderClause = "ORDER BY OutstandingPayable DESC, s.SupplierName ASC";
+                    break;
+                default:
+                    orderClause = "ORDER BY s.SupplierName ASC";
+                    break;
+            }
+
+            bool? isActiveFilter = null;
+            if (string.Equals(statusFilter, "Active", StringComparison.OrdinalIgnoreCase)) isActiveFilter = true;
+            else if (string.Equals(statusFilter, "Inactive", StringComparison.OrdinalIgnoreCase)) isActiveFilter = false;
+
+            const string summaryCte = @"
+                WITH SupplierAgg AS (
+                    SELECT
+                        s.SupplierId, s.SupplierCode, s.SupplierName, s.ContactPerson, s.Email, s.Phone,
+                        s.Address, s.City, s.State, s.PostalCode, s.SupplierType, s.Gstin, s.PaymentTerms,
+                        s.CreditLimit, s.IsActive, s.CreatedAt, s.UpdatedAt,
+                        ISNULL(prod.ProductCount, 0) AS ProductsSuppliedCount,
+                        ISNULL(po.OrderCount, 0) AS PurchaseOrderCount,
+                        ISNULL(po.TotalPurchased, 0) AS TotalPurchaseValue,
+                        ISNULL(pay.TotalPaid, 0) AS TotalPaidAmount,
+                        CASE WHEN ISNULL(po.TotalPurchased, 0) > ISNULL(pay.TotalPaid, 0)
+                             THEN ISNULL(po.TotalPurchased, 0) - ISNULL(pay.TotalPaid, 0)
+                             ELSE 0 END AS OutstandingPayable
+                    FROM dbo.Suppliers s
+                    OUTER APPLY (
+                        SELECT COUNT(*) AS ProductCount
+                        FROM dbo.Products p
+                        WHERE p.SupplierId = s.SupplierId
+                    ) prod
+                    OUTER APPLY (
+                        SELECT COUNT(*) AS OrderCount, ISNULL(SUM(pu.TotalAmount), 0) AS TotalPurchased
+                        FROM dbo.Purchases pu
+                        WHERE pu.SupplierId = s.SupplierId
+                          AND pu.Status NOT IN (N'Cancelled', N'Returned')
+                    ) po
+                    OUTER APPLY (
+                        SELECT ISNULL(SUM(pp.AmountPaid), 0) AS TotalPaid
+                        FROM dbo.PurchasePayments pp
+                        INNER JOIN dbo.Purchases pu2 ON pu2.PurchaseId = pp.PurchaseId
+                        WHERE pp.SupplierId = s.SupplierId
+                          AND pp.Status = N'Success'
+                          AND pu2.Status NOT IN (N'Cancelled', N'Returned')
+                    ) pay
+                )";
+
+            using (SqlConnection conn = Db.OpenConnection())
+            {
+                using (var statsCmd = new SqlCommand(
+                    summaryCte + @"
+                    SELECT
+                        COUNT(*) AS TotalSuppliers,
+                        SUM(CASE WHEN IsActive = 1 THEN 1 ELSE 0 END) AS ActiveSuppliers,
+                        SUM(CASE WHEN IsActive = 0 THEN 1 ELSE 0 END) AS InactiveSuppliers,
+                        ISNULL(SUM(PurchaseOrderCount), 0) AS TotalPurchaseOrders,
+                        ISNULL(SUM(OutstandingPayable), 0) AS TotalOutstandingPayable
+                    FROM SupplierAgg;", conn))
+                {
+                    using (SqlDataReader r = statsCmd.ExecuteReader(CommandBehavior.SingleRow))
+                    {
+                        if (r.Read())
+                        {
+                            result.TotalSuppliers = r.GetInt32Value("TotalSuppliers");
+                            result.ActiveSuppliers = r.GetInt32Value("ActiveSuppliers");
+                            result.InactiveSuppliers = r.GetInt32Value("InactiveSuppliers");
+                            result.TotalPurchaseOrders = r.GetInt32Value("TotalPurchaseOrders");
+                            result.TotalOutstandingPayable = r.GetDecimalValue("TotalOutstandingPayable");
+                        }
+                    }
+                }
+
+                const string whereSql = @"
+                    WHERE (@IsActive IS NULL OR s.IsActive = @IsActive)
+                      AND (@SupplierType IS NULL OR s.SupplierType = @SupplierType)
+                      AND (@Pattern IS NULL
+                           OR s.SupplierName LIKE @Pattern
+                           OR s.SupplierCode LIKE @Pattern
+                           OR s.ContactPerson LIKE @Pattern
+                           OR s.Email LIKE @Pattern
+                           OR s.Phone LIKE @Pattern
+                           OR s.City LIKE @Pattern)";
+
+                result.FilteredCount = Convert.ToInt32(Db.ExecuteScalar(
+                    summaryCte + " SELECT COUNT(*) FROM SupplierAgg s " + whereSql + ";",
+                    cmd => BindSummaryParameters(cmd, query, isActiveFilter, supplierType),
+                    conn,
+                    null,
+                    "SupplierRepository.GetPagedSummaries.Count"));
+
+                result.Items = Db.ExecuteReader(
+                    summaryCte + @"
+                    SELECT s.*
+                    FROM SupplierAgg s " + whereSql + " " + orderClause + @"
+                    OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;",
+                    record =>
+                    {
+                        Supplier sup = Mapper.Map(record);
+                        sup.ProductsSuppliedCount = record.GetInt32Value("ProductsSuppliedCount");
+                        sup.PurchaseOrderCount = record.GetInt32Value("PurchaseOrderCount");
+                        sup.TotalPurchaseValue = record.GetDecimalValue("TotalPurchaseValue");
+                        sup.TotalPaidAmount = record.GetDecimalValue("TotalPaidAmount");
+                        sup.OutstandingPayable = record.GetDecimalValue("OutstandingPayable");
+                        return sup;
+                    },
+                    cmd =>
+                    {
+                        BindSummaryParameters(cmd, query, isActiveFilter, supplierType);
+                        cmd.Parameters.Add("@Offset", SqlDbType.Int).Value = offset;
+                        cmd.Parameters.Add("@PageSize", SqlDbType.Int).Value = pageSize;
+                    },
+                    existingConnection: conn,
+                    operationName: "SupplierRepository.GetPagedSummaries.List");
+            }
+
+            return result;
+        }
+
+        public SupplierPayableSummary GetPayableSummary(int supplierId)
+        {
+            ProcurementSchemaHelper.EnsureSchema(Db);
+            return Db.ExecuteSingle(
+                @"SELECT
+                      s.SupplierId,
+                      ISNULL(s.CreditLimit, 0) AS CreditLimit,
+                      (SELECT COUNT(*) FROM dbo.Products p WHERE p.SupplierId = s.SupplierId) AS ProductsSuppliedCount,
+                      ISNULL(po.OrderCount, 0) AS PurchaseOrderCount,
+                      ISNULL(po.OpenOrderCount, 0) AS OpenPurchaseOrderCount,
+                      ISNULL(po.TotalBilled, 0) AS TotalBilled,
+                      ISNULL(pay.TotalPaid, 0) AS TotalPaid
+                  FROM dbo.Suppliers s
+                  OUTER APPLY (
+                      SELECT
+                          COUNT(*) AS OrderCount,
+                          SUM(CASE WHEN Status IN (N'Pending', N'Approved', N'Partially Received') THEN 1 ELSE 0 END) AS OpenOrderCount,
+                          ISNULL(SUM(TotalAmount), 0) AS TotalBilled
+                      FROM dbo.Purchases
+                      WHERE SupplierId = s.SupplierId
+                        AND Status NOT IN (N'Cancelled', N'Returned')
+                  ) po
+                  OUTER APPLY (
+                      SELECT ISNULL(SUM(pp.AmountPaid), 0) AS TotalPaid
+                      FROM dbo.PurchasePayments pp
+                      INNER JOIN dbo.Purchases pu ON pu.PurchaseId = pp.PurchaseId
+                      WHERE pp.SupplierId = s.SupplierId
+                        AND pp.Status = N'Success'
+                        AND pu.Status NOT IN (N'Cancelled', N'Returned')
+                  ) pay
+                  WHERE s.SupplierId = @SupplierId;",
+                r =>
+                {
+                    decimal billed = r.GetDecimalValue("TotalBilled");
+                    decimal paid = r.GetDecimalValue("TotalPaid");
+                    return new SupplierPayableSummary
+                    {
+                        SupplierId = r.GetInt32Value("SupplierId"),
+                        CreditLimit = r.GetDecimalValue("CreditLimit"),
+                        ProductsSuppliedCount = r.GetInt32Value("ProductsSuppliedCount"),
+                        PurchaseOrderCount = r.GetInt32Value("PurchaseOrderCount"),
+                        OpenPurchaseOrderCount = r.GetInt32Value("OpenPurchaseOrderCount"),
+                        TotalBilled = billed,
+                        TotalPaid = paid,
+                        OutstandingBalance = billed > paid ? billed - paid : 0m
+                    };
+                },
+                cmd => cmd.Parameters.Add("@SupplierId", SqlDbType.Int).Value = supplierId,
+                operationName: "SupplierRepository.GetPayableSummary");
+        }
+
+        private static void BindSummaryParameters(
+            SqlCommand cmd,
+            string query,
+            bool? isActiveFilter,
+            string supplierType)
+        {
+            cmd.Parameters.Add("@IsActive", SqlDbType.Bit).Value =
+                isActiveFilter.HasValue ? (object)isActiveFilter.Value : DBNull.Value;
+            cmd.AddNullableStringParameter("@SupplierType", 50, supplierType);
+            string trimmed = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+            cmd.AddNullableStringParameter("@Pattern", 160, trimmed == null ? null : "%" + trimmed + "%");
+        }
+    }
+
+    public sealed class SupplierSearchResult
+    {
+        public int TotalSuppliers { get; set; }
+        public int ActiveSuppliers { get; set; }
+        public int InactiveSuppliers { get; set; }
+        public int TotalPurchaseOrders { get; set; }
+        public decimal TotalOutstandingPayable { get; set; }
+        public int FilteredCount { get; set; }
+        public IList<Supplier> Items { get; set; } = new List<Supplier>();
     }
 }

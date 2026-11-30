@@ -68,16 +68,34 @@ namespace Stock_Forgeeee.Account
                 1, result.User.Email, DateTime.Now, DateTime.Now.AddMinutes(20),
                 chkRemember.Checked, result.User.RoleName, FormsAuthentication.FormsCookiePath);
             string encryptedTicket = FormsAuthentication.Encrypt(ticket);
-            Response.Cookies.Add(new System.Web.HttpCookie(FormsAuthentication.FormsCookieName, encryptedTicket));
+            var authCookie = new System.Web.HttpCookie(FormsAuthentication.FormsCookieName, encryptedTicket)
+            {
+                HttpOnly = true,
+                Secure = FormsAuthentication.RequireSSL || Request.IsSecureConnection,
+                SameSite = System.Web.SameSiteMode.Lax,
+                Path = FormsAuthentication.FormsCookiePath
+            };
+            if (chkRemember.Checked)
+            {
+                authCookie.Expires = ticket.Expiration;
+            }
+            Response.Cookies.Add(authCookie);
 
-            Response.Redirect(GetSafeReturnUrl());
+            Response.Redirect(GetSafeReturnUrl(), false);
+            Context.ApplicationInstance.CompleteRequest();
         }
 
         private string GetSafeReturnUrl()
         {
             string returnUrl = Request.QueryString["ReturnUrl"];
-            if (!string.IsNullOrWhiteSpace(returnUrl) && returnUrl.StartsWith("/"))
+            if (!string.IsNullOrWhiteSpace(returnUrl) &&
+                returnUrl.StartsWith("/", StringComparison.Ordinal) &&
+                !returnUrl.StartsWith("//", StringComparison.Ordinal) &&
+                returnUrl.IndexOf("/account/login.aspx", StringComparison.OrdinalIgnoreCase) < 0 &&
+                !string.Equals(returnUrl, "/login.aspx", StringComparison.OrdinalIgnoreCase))
+            {
                 return ResolveUrl(returnUrl);
+            }
             return ResolveUrl("~/Dashboard.aspx");
         }
     }

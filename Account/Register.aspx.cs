@@ -64,11 +64,11 @@ namespace Stock_Forgeeee.Account
                 return;
             }
 
-            if (password.Length < 6)
+            if (password.Length < 8)
             {
                 pnlAlert.Visible = true;
                 pnlAlert.CssClass = "auth-alert-box auth-alert-danger";
-                lblAlertMessage.Text = "Password must be at least 6 characters.";
+                lblAlertMessage.Text = "Password must be at least 8 characters.";
                 return;
             }
 
@@ -136,6 +136,7 @@ namespace Stock_Forgeeee.Account
             pnlAlert.CssClass = "auth-alert-box auth-alert-success";
             lblAlertMessage.Text = "Registration completed successfully. You can now sign in.";
             Response.Redirect("~/Account/Login.aspx", false);
+            Context.ApplicationInstance.CompleteRequest();
         }
 
         private static bool HasStrongPassword(string password)

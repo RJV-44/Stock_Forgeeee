@@ -339,7 +339,8 @@ CREATE TABLE dbo.PurchaseItems
     Quantity            INT               NOT NULL,
     UnitCost            DECIMAL(18,2)     NOT NULL,
     TotalCost           AS (Quantity * UnitCost),
-    ReceivedQuantity    INT               NOT NULL CONSTRAINT DF_PurchaseItems_ReceivedQuantity DEFAULT (0)
+    ReceivedQuantity    INT               NOT NULL CONSTRAINT DF_PurchaseItems_ReceivedQuantity DEFAULT (0),
+    RejectedQuantity    INT               NOT NULL CONSTRAINT DF_PurchaseItems_RejectedQuantity DEFAULT (0)
 );
 GO
 
@@ -355,6 +356,7 @@ CREATE TABLE dbo.PurchaseReceipts
     TotalReceivedQty    INT               NOT NULL CONSTRAINT DF_PurchaseReceipts_TotalReceivedQty DEFAULT (0),
     GoodQuantity        INT               NOT NULL CONSTRAINT DF_PurchaseReceipts_GoodQuantity DEFAULT (0),
     DamagedQuantity     INT               NOT NULL CONSTRAINT DF_PurchaseReceipts_DamagedQuantity DEFAULT (0),
+    RejectedQuantity    INT               NOT NULL CONSTRAINT DF_PurchaseReceipts_RejectedQuantity DEFAULT (0),
     CreatedAt           DATETIME2         NOT NULL CONSTRAINT DF_PurchaseReceipts_CreatedAt DEFAULT (GETDATE())
 );
 GO
@@ -367,7 +369,25 @@ CREATE TABLE dbo.PurchaseReceiptItems
     PurchaseItemId      INT               NOT NULL CONSTRAINT FK_PurchaseReceiptItems_PurchaseItems FOREIGN KEY REFERENCES dbo.PurchaseItems(PurchaseItemId),
     ProductId           INT               NOT NULL CONSTRAINT FK_PurchaseReceiptItems_Products FOREIGN KEY REFERENCES dbo.Products(ProductId),
     QuantityReceived    INT               NOT NULL,
-    Condition           NVARCHAR(30)      NOT NULL CONSTRAINT DF_PurchaseReceiptItems_Condition DEFAULT ('Good')
+    Condition           NVARCHAR(30)      NOT NULL CONSTRAINT DF_PurchaseReceiptItems_Condition DEFAULT ('Good'),
+    RejectionReason     NVARCHAR(255)     NULL
+);
+GO
+
+-- Table: dbo.PurchasePayments (Supplier Payables)
+CREATE TABLE dbo.PurchasePayments
+(
+    PaymentId            INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PurchasePayments PRIMARY KEY,
+    PurchaseId           INT               NOT NULL CONSTRAINT FK_PurchasePayments_Purchases FOREIGN KEY REFERENCES dbo.Purchases(PurchaseId) ON DELETE CASCADE,
+    SupplierId           INT               NOT NULL CONSTRAINT FK_PurchasePayments_Suppliers FOREIGN KEY REFERENCES dbo.Suppliers(SupplierId),
+    AmountPaid           DECIMAL(18,2)     NOT NULL,
+    PaymentMethod        NVARCHAR(50)      NOT NULL,
+    TransactionReference NVARCHAR(100)     NULL,
+    PaymentDate          DATETIME2         NOT NULL CONSTRAINT DF_PurchasePayments_PaymentDate DEFAULT (GETDATE()),
+    Notes                NVARCHAR(255)     NULL,
+    Status               NVARCHAR(30)      NOT NULL CONSTRAINT DF_PurchasePayments_Status DEFAULT ('Success'),
+    CreatedBy            INT               NULL     CONSTRAINT FK_PurchasePayments_Users FOREIGN KEY REFERENCES dbo.Users(UserId),
+    CreatedAt            DATETIME2         NOT NULL CONSTRAINT DF_PurchasePayments_CreatedAt DEFAULT (GETDATE())
 );
 GO
 

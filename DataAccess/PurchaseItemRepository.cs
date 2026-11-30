@@ -9,7 +9,7 @@ namespace Stock_Forgeeee.DataAccess
     {
         internal const string SelectJoinedBase =
             @"SELECT pi.PurchaseItemId, pi.PurchaseId, pi.ProductId, pi.Quantity,
-                     pi.UnitCost, pi.TotalCost, pi.ReceivedQuantity,
+                     pi.UnitCost, pi.TotalCost, pi.ReceivedQuantity, pi.RejectedQuantity,
                      p.SKU, p.ProductName, p.UnitOfMeasure
               FROM dbo.PurchaseItems pi
               INNER JOIN dbo.Products p ON p.ProductId = pi.ProductId";
@@ -28,8 +28,8 @@ namespace Stock_Forgeeee.DataAccess
         {
             get
             {
-                return @"INSERT INTO dbo.PurchaseItems (PurchaseId, ProductId, Quantity, UnitCost, ReceivedQuantity)
-                         VALUES (@PurchaseId, @ProductId, @Quantity, @UnitCost, @ReceivedQuantity);
+                return @"INSERT INTO dbo.PurchaseItems (PurchaseId, ProductId, Quantity, UnitCost, ReceivedQuantity, RejectedQuantity)
+                         VALUES (@PurchaseId, @ProductId, @Quantity, @UnitCost, @ReceivedQuantity, @RejectedQuantity);
                          SELECT CAST(SCOPE_IDENTITY() AS INT);";
             }
         }
@@ -42,7 +42,8 @@ namespace Stock_Forgeeee.DataAccess
                          SET ProductId = @ProductId,
                              Quantity = @Quantity,
                              UnitCost = @UnitCost,
-                             ReceivedQuantity = @ReceivedQuantity
+                             ReceivedQuantity = @ReceivedQuantity,
+                             RejectedQuantity = @RejectedQuantity
                          WHERE PurchaseItemId = @PurchaseItemId;";
             }
         }
@@ -63,6 +64,7 @@ namespace Stock_Forgeeee.DataAccess
                 UnitCost = record.GetDecimalValue("UnitCost"),
                 TotalCost = record.GetDecimalValue("TotalCost"),
                 ReceivedQuantity = record.GetInt32Value("ReceivedQuantity"),
+                RejectedQuantity = record.HasColumn("RejectedQuantity") ? record.GetInt32Value("RejectedQuantity") : 0,
                 Sku = record.GetOptionalString("SKU"),
                 ProductName = record.GetOptionalString("ProductName"),
                 UnitOfMeasure = record.GetOptionalString("UnitOfMeasure")
@@ -76,6 +78,7 @@ namespace Stock_Forgeeee.DataAccess
             command.Parameters.Add("@Quantity", SqlDbType.Int).Value = entity.Quantity;
             command.AddDecimalParameter("@UnitCost", entity.UnitCost);
             command.Parameters.Add("@ReceivedQuantity", SqlDbType.Int).Value = entity.ReceivedQuantity;
+            command.Parameters.Add("@RejectedQuantity", SqlDbType.Int).Value = entity.RejectedQuantity;
         }
 
         public void AddUpdateParameters(SqlCommand command, PurchaseItem entity)
@@ -90,8 +93,21 @@ namespace Stock_Forgeeee.DataAccess
         public PurchaseItemRepository() : base(new PurchaseItemSqlEntityMapper()) { }
         public PurchaseItemRepository(DatabaseService db) : base(db, new PurchaseItemSqlEntityMapper()) { }
 
+        public override IList<PurchaseItem> GetAll()
+        {
+            ProcurementSchemaHelper.EnsureSchema(Db);
+            return base.GetAll();
+        }
+
+        public override PurchaseItem GetById(int id, SqlConnection connection, SqlTransaction transaction)
+        {
+            if (connection == null) ProcurementSchemaHelper.EnsureSchema(Db);
+            return base.GetById(id, connection, transaction);
+        }
+
         public IList<PurchaseItem> GetByPurchaseId(int purchaseId)
         {
+            ProcurementSchemaHelper.EnsureSchema(Db);
             return Db.ExecuteReader(
                 PurchaseItemSqlEntityMapper.SelectJoinedBase +
                 " WHERE pi.PurchaseId = @PurchaseId ORDER BY pi.PurchaseItemId;",

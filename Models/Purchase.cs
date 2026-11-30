@@ -28,6 +28,26 @@ namespace Stock_Forgeeee.Models
         public string SupplierName { get; set; }
         public string CreatedByName { get; set; }
         public string ApprovedByName { get; set; }
+        public int ItemCount { get; set; }
+        public int TotalUnitsOrdered { get; set; }
+        public int RejectedQuantity { get; set; }
+        public decimal PaidAmount { get; set; }
+
+        public decimal BalanceDue
+        {
+            get
+            {
+                if (string.Equals(Status, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(Status, "Returned", StringComparison.OrdinalIgnoreCase))
+                {
+                    return 0m;
+                }
+                decimal due = TotalAmount - PaidAmount;
+                return due > 0m ? due : 0m;
+            }
+        }
+
         public IList<PurchaseItem> Items { get; set; } = new List<PurchaseItem>();
+        public IList<PurchasePayment> Payments { get; set; } = new List<PurchasePayment>();
     }
 }

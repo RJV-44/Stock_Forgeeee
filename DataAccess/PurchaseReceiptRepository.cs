@@ -10,7 +10,7 @@ namespace Stock_Forgeeee.DataAccess
     {
         internal const string SelectJoinedBase =
             @"SELECT r.ReceiptId, r.PurchaseId, r.ReceiptNumber, r.ReceiptDate, r.ReceivedBy,
-                     r.Notes, r.TotalReceivedQty, r.GoodQuantity, r.DamagedQuantity, r.CreatedAt,
+                     r.Notes, r.TotalReceivedQty, r.GoodQuantity, r.DamagedQuantity, r.RejectedQuantity, r.CreatedAt,
                      p.PurchaseOrderNumber
               FROM dbo.PurchaseReceipts r
               INNER JOIN dbo.Purchases p ON p.PurchaseId = r.PurchaseId";
@@ -30,9 +30,9 @@ namespace Stock_Forgeeee.DataAccess
             get
             {
                 return @"INSERT INTO dbo.PurchaseReceipts
-                         (PurchaseId, ReceiptNumber, ReceiptDate, ReceivedBy, Notes, TotalReceivedQty, GoodQuantity, DamagedQuantity)
+                         (PurchaseId, ReceiptNumber, ReceiptDate, ReceivedBy, Notes, TotalReceivedQty, GoodQuantity, DamagedQuantity, RejectedQuantity)
                          VALUES
-                         (@PurchaseId, @ReceiptNumber, @ReceiptDate, @ReceivedBy, @Notes, @TotalReceivedQty, @GoodQuantity, @DamagedQuantity);
+                         (@PurchaseId, @ReceiptNumber, @ReceiptDate, @ReceivedBy, @Notes, @TotalReceivedQty, @GoodQuantity, @DamagedQuantity, @RejectedQuantity);
                          SELECT CAST(SCOPE_IDENTITY() AS INT);";
             }
         }
@@ -67,6 +67,7 @@ namespace Stock_Forgeeee.DataAccess
                 TotalReceivedQty = record.GetInt32Value("TotalReceivedQty"),
                 GoodQuantity = record.GetInt32Value("GoodQuantity"),
                 DamagedQuantity = record.GetInt32Value("DamagedQuantity"),
+                RejectedQuantity = record.HasColumn("RejectedQuantity") ? record.GetInt32Value("RejectedQuantity") : 0,
                 CreatedAt = record.GetDateTimeValue("CreatedAt"),
                 PurchaseOrderNumber = record.GetOptionalString("PurchaseOrderNumber")
             };
@@ -83,6 +84,7 @@ namespace Stock_Forgeeee.DataAccess
             command.Parameters.Add("@TotalReceivedQty", SqlDbType.Int).Value = entity.TotalReceivedQty;
             command.Parameters.Add("@GoodQuantity", SqlDbType.Int).Value = entity.GoodQuantity;
             command.Parameters.Add("@DamagedQuantity", SqlDbType.Int).Value = entity.DamagedQuantity;
+            command.Parameters.Add("@RejectedQuantity", SqlDbType.Int).Value = entity.RejectedQuantity;
         }
 
         public void AddUpdateParameters(SqlCommand command, PurchaseReceipt entity)
@@ -102,6 +104,7 @@ namespace Stock_Forgeeee.DataAccess
 
         public IList<PurchaseReceipt> GetByPurchaseId(int purchaseId)
         {
+            ProcurementSchemaHelper.EnsureSchema(Db);
             return Db.ExecuteReader(
                 PurchaseReceiptSqlEntityMapper.SelectJoinedBase +
                 " WHERE r.PurchaseId = @PurchaseId ORDER BY r.ReceiptDate DESC, r.ReceiptId DESC;",
@@ -112,9 +115,10 @@ namespace Stock_Forgeeee.DataAccess
 
         public IList<PurchaseReceiptItem> GetItemsByReceiptId(int receiptId)
         {
+            ProcurementSchemaHelper.EnsureSchema(Db);
             return Db.ExecuteReader(
                 @"SELECT ri.ReceiptItemId, ri.ReceiptId, ri.PurchaseItemId, ri.ProductId,
-                         ri.QuantityReceived, ri.Condition, p.SKU, p.ProductName
+                         ri.QuantityReceived, ri.Condition, ri.RejectionReason, p.SKU, p.ProductName
                   FROM dbo.PurchaseReceiptItems ri
                   INNER JOIN dbo.Products p ON p.ProductId = ri.ProductId
                   WHERE ri.ReceiptId = @ReceiptId
@@ -127,6 +131,7 @@ namespace Stock_Forgeeee.DataAccess
                     ProductId = record.GetInt32Value("ProductId"),
                     QuantityReceived = record.GetInt32Value("QuantityReceived"),
                     Condition = record.GetStringValue("Condition") ?? "Good",
+                    RejectionReason = record.GetOptionalString("RejectionReason"),
                     Sku = record.GetOptionalString("SKU"),
                     ProductName = record.GetOptionalString("ProductName")
                 },
@@ -143,13 +148,15 @@ namespace Stock_Forgeeee.DataAccess
         }
 
         /// <summary>
-        /// Records a goods receipt note (GRN), receipt line items, updates PurchaseItems.ReceivedQuantity,
+        /// Records a goods receipt note (GRN), separates Good, Damaged, and Rejected line quantities,
+        /// updates PurchaseItems.ReceivedQuantity (Good + Damaged) and PurchaseItems.RejectedQuantity (Rejected),
         /// updates Purchase status, and increases sellable inventory ONLY for items in Good condition
         /// within a single database transaction.
         /// </summary>
         public int RecordGoodsReceipt(PurchaseReceipt receipt, IList<PurchaseReceiptItem> items, int? userId)
         {
             if (receipt == null) throw new ArgumentNullException("receipt");
+            ProcurementSchemaHelper.EnsureSchema(Db);
             if (string.IsNullOrWhiteSpace(receipt.ReceiptNumber))
                 receipt.ReceiptNumber = GenerateNextReceiptNumber();
 
@@ -158,6 +165,8 @@ namespace Stock_Forgeeee.DataAccess
                 int totalQty = 0;
                 int goodQty = 0;
                 int damagedQty = 0;
+                int rejectedQty = 0;
+                var totalAttemptedPerItem = new Dictionary<int, int>();
 
                 if (items != null)
                 {
@@ -165,19 +174,57 @@ namespace Stock_Forgeeee.DataAccess
                     {
                         if (item.QuantityReceived <= 0) continue;
                         totalQty += item.QuantityReceived;
-                        if (string.Equals(item.Condition, "Good", StringComparison.OrdinalIgnoreCase))
+                        string cond = string.IsNullOrWhiteSpace(item.Condition) ? "Good" : item.Condition.Trim();
+                        if (string.Equals(cond, "Good", StringComparison.OrdinalIgnoreCase))
                             goodQty += item.QuantityReceived;
+                        else if (string.Equals(cond, "Rejected", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(cond, "Defective", StringComparison.OrdinalIgnoreCase))
+                            rejectedQty += item.QuantityReceived;
                         else
                             damagedQty += item.QuantityReceived;
+
+                        int prevSum;
+                        totalAttemptedPerItem.TryGetValue(item.PurchaseItemId, out prevSum);
+                        totalAttemptedPerItem[item.PurchaseItemId] = prevSum + item.QuantityReceived;
                     }
+                }
+
+                if (totalQty <= 0)
+                {
+                    throw new DataAccessException(
+                        DataAccessErrorKind.Validation,
+                        "Please enter at least one received, damaged, or rejected quantity greater than zero.");
                 }
 
                 receipt.TotalReceivedQty = totalQty;
                 receipt.GoodQuantity = goodQty;
                 receipt.DamagedQuantity = damagedQty;
+                receipt.RejectedQuantity = rejectedQty;
 
                 int receiptId = base.Add(receipt, conn, tx);
                 var inventoryRepo = new InventoryRepository(Db);
+                var purchaseItemRepo = new PurchaseItemRepository(Db);
+
+                foreach (KeyValuePair<int, int> pair in totalAttemptedPerItem)
+                {
+                    PurchaseItem poLine = purchaseItemRepo.GetById(pair.Key, conn, tx);
+                    if (poLine == null || poLine.PurchaseId != receipt.PurchaseId)
+                    {
+                        throw new DataAccessException(
+                            DataAccessErrorKind.Validation,
+                            "A receipt line is not associated with this purchase order.");
+                    }
+
+                    int remaining = poLine.Quantity - poLine.ReceivedQuantity;
+                    if (pair.Value > remaining)
+                    {
+                        throw new DataAccessException(
+                            DataAccessErrorKind.Validation,
+                            "Combined good, damaged, and rejected quantity (" + pair.Value +
+                            ") exceeds the open quantity (" + remaining + ") for " +
+                            (poLine.ProductName ?? "the product") + ".");
+                    }
+                }
 
                 if (items != null)
                 {
@@ -185,33 +232,26 @@ namespace Stock_Forgeeee.DataAccess
                     {
                         if (item.QuantityReceived <= 0) continue;
 
-                        PurchaseItem purchaseItem = new PurchaseItemRepository(Db).GetById(item.PurchaseItemId, conn, tx);
-                        if (purchaseItem == null || purchaseItem.PurchaseId != receipt.PurchaseId)
-                        {
-                            throw new DataAccessException(
-                                DataAccessErrorKind.Validation,
-                                "A receipt line is not associated with this purchase order.");
-                        }
+                        PurchaseItem purchaseItem = purchaseItemRepo.GetById(item.PurchaseItemId, conn, tx);
                         if (purchaseItem.ProductId != item.ProductId)
                         {
                             throw new DataAccessException(
                                 DataAccessErrorKind.Validation,
                                 "A receipt line does not match the purchase-order product.");
                         }
-                        int remaining = purchaseItem.Quantity - purchaseItem.ReceivedQuantity;
-                        if (item.QuantityReceived > remaining)
-                        {
-                            throw new DataAccessException(
-                                DataAccessErrorKind.Validation,
-                                "Received quantity exceeds the open quantity for " + (purchaseItem.ProductName ?? "the product") + ".");
-                        }
 
                         string condition = string.IsNullOrWhiteSpace(item.Condition) ? "Good" : item.Condition.Trim();
+                        bool isGood = string.Equals(condition, "Good", StringComparison.OrdinalIgnoreCase);
+                        bool isRejected = string.Equals(condition, "Rejected", StringComparison.OrdinalIgnoreCase) ||
+                                          string.Equals(condition, "Defective", StringComparison.OrdinalIgnoreCase);
+
+                        if (isRejected && string.IsNullOrWhiteSpace(item.RejectionReason))
+                            item.RejectionReason = "Rejected during receiving inspection";
 
                         Db.ExecuteNonQuery(
                             @"INSERT INTO dbo.PurchaseReceiptItems
-                              (ReceiptId, PurchaseItemId, ProductId, QuantityReceived, Condition)
-                              VALUES (@ReceiptId, @PurchaseItemId, @ProductId, @QuantityReceived, @Condition);",
+                              (ReceiptId, PurchaseItemId, ProductId, QuantityReceived, Condition, RejectionReason)
+                              VALUES (@ReceiptId, @PurchaseItemId, @ProductId, @QuantityReceived, @Condition, @RejectionReason);",
                             cmd =>
                             {
                                 cmd.Parameters.Add("@ReceiptId", SqlDbType.Int).Value = receiptId;
@@ -219,25 +259,44 @@ namespace Stock_Forgeeee.DataAccess
                                 cmd.Parameters.Add("@ProductId", SqlDbType.Int).Value = item.ProductId;
                                 cmd.Parameters.Add("@QuantityReceived", SqlDbType.Int).Value = item.QuantityReceived;
                                 cmd.Parameters.Add("@Condition", SqlDbType.NVarChar, 30).Value = condition;
+                                cmd.AddNullableStringParameter("@RejectionReason", 255, item.RejectionReason);
                             },
                             conn,
                             tx,
                             "PurchaseReceiptRepository.RecordGoodsReceipt.InsertItem");
 
-                        Db.ExecuteNonQuery(
-                            @"UPDATE dbo.PurchaseItems
-                              SET ReceivedQuantity = ReceivedQuantity + @Qty
-                              WHERE PurchaseItemId = @PurchaseItemId;",
-                            cmd =>
-                            {
-                                cmd.Parameters.Add("@Qty", SqlDbType.Int).Value = item.QuantityReceived;
-                                cmd.Parameters.Add("@PurchaseItemId", SqlDbType.Int).Value = item.PurchaseItemId;
-                            },
-                            conn,
-                            tx,
-                            "PurchaseReceiptRepository.RecordGoodsReceipt.UpdatePurchaseItem");
+                        if (isRejected)
+                        {
+                            Db.ExecuteNonQuery(
+                                @"UPDATE dbo.PurchaseItems
+                                  SET RejectedQuantity = RejectedQuantity + @Qty
+                                  WHERE PurchaseItemId = @PurchaseItemId;",
+                                cmd =>
+                                {
+                                    cmd.Parameters.Add("@Qty", SqlDbType.Int).Value = item.QuantityReceived;
+                                    cmd.Parameters.Add("@PurchaseItemId", SqlDbType.Int).Value = item.PurchaseItemId;
+                                },
+                                conn,
+                                tx,
+                                "PurchaseReceiptRepository.RecordGoodsReceipt.UpdateRejectedQty");
+                        }
+                        else
+                        {
+                            Db.ExecuteNonQuery(
+                                @"UPDATE dbo.PurchaseItems
+                                  SET ReceivedQuantity = ReceivedQuantity + @Qty
+                                  WHERE PurchaseItemId = @PurchaseItemId;",
+                                cmd =>
+                                {
+                                    cmd.Parameters.Add("@Qty", SqlDbType.Int).Value = item.QuantityReceived;
+                                    cmd.Parameters.Add("@PurchaseItemId", SqlDbType.Int).Value = item.PurchaseItemId;
+                                },
+                                conn,
+                                tx,
+                                "PurchaseReceiptRepository.RecordGoodsReceipt.UpdatePurchaseItem");
+                        }
 
-                        if (string.Equals(condition, "Good", StringComparison.OrdinalIgnoreCase))
+                        if (isGood)
                         {
                             inventoryRepo.AdjustStockInTransaction(
                                 conn,
@@ -246,13 +305,12 @@ namespace Stock_Forgeeee.DataAccess
                                 item.QuantityReceived,
                                 "PURCHASE RECV",
                                 receipt.ReceiptNumber,
-                                "Goods received via " + receipt.ReceiptNumber,
+                                "Goods received (Good) via " + receipt.ReceiptNumber,
                                 userId);
                         }
                     }
                 }
 
-                // Determine whether PO is fully received or partially received
                 object openCountObj = Db.ExecuteScalar(
                     @"SELECT COUNT(*) FROM dbo.PurchaseItems
                       WHERE PurchaseId = @PurchaseId AND ReceivedQuantity < Quantity;",
@@ -274,6 +332,23 @@ namespace Stock_Forgeeee.DataAccess
                     conn,
                     tx,
                     "PurchaseReceiptRepository.RecordGoodsReceipt.UpdatePurchaseStatus");
+
+                Db.ExecuteNonQuery(
+                    @"INSERT INTO dbo.Notifications (UserId, Title, Message, Type, IsRead, ActionUrl)
+                      VALUES (@UserId, @Title, @Message, N'Purchase', 0, @ActionUrl);",
+                    cmd =>
+                    {
+                        cmd.AddNullableIntParameter("@UserId", userId);
+                        cmd.Parameters.Add("@Title", SqlDbType.NVarChar, 150).Value = "Goods Receipt " + receipt.ReceiptNumber;
+                        cmd.Parameters.Add("@Message", SqlDbType.NVarChar, 500).Value =
+                            "GRN " + receipt.ReceiptNumber + " recorded: " + goodQty + " good, " +
+                            damagedQty + " damaged, " + rejectedQty + " rejected.";
+                        cmd.Parameters.Add("@ActionUrl", SqlDbType.NVarChar, 255).Value =
+                            "~/Purchases/PurchaseOrderDetails.aspx?id=" + receipt.PurchaseId;
+                    },
+                    conn,
+                    tx,
+                    "PurchaseReceiptRepository.RecordGoodsReceipt.Notify");
 
                 return receiptId;
             }, "PurchaseReceiptRepository.RecordGoodsReceipt");

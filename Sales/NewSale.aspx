@@ -73,14 +73,14 @@
                 <asp:RequiredFieldValidator ID="rfvSalesDate" runat="server" ControlToValidate="txtSalesDate" ErrorMessage="Sale date is required." EnableClientScript="false" ForeColor="#DC2626" Display="Dynamic" style="font-size: 11px; margin-top: 3px; display: block;"></asp:RequiredFieldValidator>
             </div>
 
-            <!-- Payment Status -->
+            <!-- Payment Status / Order Status -->
             <div>
-                <label style="display: block; font-size: 10.5px; font-weight: 600; color: #6B7280; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.3px;">PAYMENT STATUS</label>
-                <select style="width: 100%; height: 38px; padding: 6px 30px 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #111827; background: #ffffff url('data:image/svg+xml;utf8,<svg fill=\'%236B7280\' height=\'16\' viewBox=\'0 0 24 24\' width=\'16\' xmlns=\'http://www.w3.org/2000/svg\'><path d=\'M7 10l5 5 5-5z\'/></svg>') no-repeat right 8px center; appearance: none; -webkit-appearance: none; outline: none; cursor: pointer;">
-                    <option selected>Paid</option>
-                    <option>Partially Paid</option>
-                    <option>Pending</option>
-                </select>
+                <label style="display: block; font-size: 10.5px; font-weight: 600; color: #6B7280; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.3px;">ORDER STATUS</label>
+                <asp:DropDownList ID="ddlOrderStatus" runat="server" style="width: 100%; height: 38px; padding: 6px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; color: #111827; background: #ffffff; box-sizing: border-box;">
+                    <asp:ListItem Value="Pending" Selected="True">Pending (Reserve Stock)</asp:ListItem>
+                    <asp:ListItem Value="Draft">Draft (No Reservation)</asp:ListItem>
+                    <asp:ListItem Value="Completed">Completed (Deduct Stock)</asp:ListItem>
+                </asp:DropDownList>
             </div>
 
             <!-- Payment Method -->

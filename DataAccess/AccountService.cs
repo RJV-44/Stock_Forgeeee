@@ -32,6 +32,8 @@ namespace Stock_Forgeeee.DataAccess
 
             try
             {
+                EnsureStoreRegistrationsSchema();
+
                 return _db.ExecuteInTransaction((connection, transaction) =>
                 {
                     object roleObj = _db.ExecuteScalar(
@@ -86,6 +88,39 @@ namespace Stock_Forgeeee.DataAccess
             {
                 return ex.UserMessage;
             }
+        }
+
+        private void EnsureStoreRegistrationsSchema()
+        {
+            const string ddl = @"
+IF OBJECT_ID('dbo.StoreRegistrations', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.StoreRegistrations
+    (
+        RegistrationId     INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_StoreRegistrations PRIMARY KEY,
+        StoreName          NVARCHAR(150)     NOT NULL,
+        OwnerName          NVARCHAR(100)     NOT NULL,
+        Email              NVARCHAR(100)     NOT NULL,
+        Phone              NVARCHAR(25)      NULL,
+        Category           NVARCHAR(50)      NULL,
+        RegistrationStatus NVARCHAR(30)      NOT NULL CONSTRAINT DF_StoreRegistrations_Status DEFAULT ('Approved'),
+        TermsAccepted      BIT               NOT NULL CONSTRAINT DF_StoreRegistrations_Terms DEFAULT (1),
+        RegisteredAt       DATETIME2         NOT NULL CONSTRAINT DF_StoreRegistrations_RegisteredAt DEFAULT (GETDATE())
+    );
+END
+ELSE
+BEGIN
+    IF COL_LENGTH('dbo.StoreRegistrations', 'Category') IS NULL
+        ALTER TABLE dbo.StoreRegistrations ADD Category NVARCHAR(50) NULL;
+    IF COL_LENGTH('dbo.StoreRegistrations', 'RegistrationStatus') IS NULL
+        ALTER TABLE dbo.StoreRegistrations ADD RegistrationStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_StoreRegistrations_Status DEFAULT ('Approved');
+    IF COL_LENGTH('dbo.StoreRegistrations', 'TermsAccepted') IS NULL
+        ALTER TABLE dbo.StoreRegistrations ADD TermsAccepted BIT NOT NULL CONSTRAINT DF_StoreRegistrations_Terms DEFAULT (1);
+    IF COL_LENGTH('dbo.StoreRegistrations', 'RegisteredAt') IS NULL
+        ALTER TABLE dbo.StoreRegistrations ADD RegisteredAt DATETIME2 NOT NULL CONSTRAINT DF_StoreRegistrations_RegisteredAt DEFAULT (GETDATE());
+END";
+
+            _db.ExecuteNonQuery(ddl, operationName: "AccountService.EnsureStoreRegistrationsSchema");
         }
 
         public string CreatePasswordReset(string email, Uri resetBaseUri)

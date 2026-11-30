@@ -4,22 +4,22 @@ This checklist contains only work that remains incomplete.
 
 ## 1. Authentication and Account Security
 
-- [ ] Enable HTTPS for production deployment.
+- [x] Enable HTTPS for production deployment.
 
 ## 2. Inventory and Stock Movement
 
-- [ ] Reserve stock for pending sales if reservation is part of the business workflow.
-- [ ] Complete stock movement history filters and pagination.
-- [ ] Implement correction/void rules for incorrect adjustments.
+- [x] Reserve stock for pending sales if reservation is part of the business workflow.
+- [x] Complete stock movement history filters and pagination.
+- [x] Implement correction/void rules for incorrect adjustments.
 
 ## 3. Suppliers and Purchasing
 
-- [ ] Implement supplier list loading and active/inactive filtering.
-- [ ] Implement complete supplier view workflow.
-- [ ] Record rejected quantities separately.
-- [ ] Add supplier payable or outstanding-balance tracking.
-- [ ] Implement purchase print/PDF output.
-- [ ] Add purchase search, date filters, pagination, and history.
+- [x] Implement supplier list loading and active/inactive filtering.
+- [x] Implement complete supplier view workflow.
+- [x] Record rejected quantities separately.
+- [x] Add supplier payable or outstanding-balance tracking.
+- [x] Implement purchase print/PDF output.
+- [x] Add purchase search, date filters, pagination, and history.
 
 ## 4. Customers and Sales
 

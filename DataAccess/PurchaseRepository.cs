@@ -15,11 +15,27 @@ namespace Stock_Forgeeee.DataAccess
                      p.CreatedAt, p.UpdatedAt,
                      s.SupplierName,
                      cu.FullName AS CreatedByName,
-                     au.FullName AS ApprovedByName
+                     au.FullName AS ApprovedByName,
+                     ISNULL(ic.ItemCount, 0) AS ItemCount,
+                     ISNULL(ic.TotalUnitsOrdered, 0) AS TotalUnitsOrdered,
+                     ISNULL(ic.RejectedQuantity, 0) AS RejectedQuantity,
+                     ISNULL(pay.PaidAmount, 0) AS PaidAmount
               FROM dbo.Purchases p
               INNER JOIN dbo.Suppliers s ON s.SupplierId = p.SupplierId
               LEFT JOIN dbo.Users cu ON cu.UserId = p.CreatedBy
-              LEFT JOIN dbo.Users au ON au.UserId = p.ApprovedBy";
+              LEFT JOIN dbo.Users au ON au.UserId = p.ApprovedBy
+              OUTER APPLY (
+                  SELECT COUNT(*) AS ItemCount,
+                         ISNULL(SUM(pi.Quantity), 0) AS TotalUnitsOrdered,
+                         ISNULL(SUM(pi.RejectedQuantity), 0) AS RejectedQuantity
+                  FROM dbo.PurchaseItems pi
+                  WHERE pi.PurchaseId = p.PurchaseId
+              ) ic
+              OUTER APPLY (
+                  SELECT ISNULL(SUM(pp.AmountPaid), 0) AS PaidAmount
+                  FROM dbo.PurchasePayments pp
+                  WHERE pp.PurchaseId = p.PurchaseId AND pp.Status = N'Success'
+              ) pay";
 
         public string SelectAllSql
         {
@@ -100,7 +116,11 @@ namespace Stock_Forgeeee.DataAccess
                 UpdatedAt = record.GetNullableDateTime("UpdatedAt"),
                 SupplierName = record.GetOptionalString("SupplierName"),
                 CreatedByName = record.GetOptionalString("CreatedByName"),
-                ApprovedByName = record.GetOptionalString("ApprovedByName")
+                ApprovedByName = record.GetOptionalString("ApprovedByName"),
+                ItemCount = record.HasColumn("ItemCount") ? record.GetInt32Value("ItemCount") : 0,
+                TotalUnitsOrdered = record.HasColumn("TotalUnitsOrdered") ? record.GetInt32Value("TotalUnitsOrdered") : 0,
+                RejectedQuantity = record.HasColumn("RejectedQuantity") ? record.GetInt32Value("RejectedQuantity") : 0,
+                PaidAmount = record.HasColumn("PaidAmount") ? record.GetDecimalValue("PaidAmount") : 0m
             };
         }
 
@@ -139,9 +159,22 @@ namespace Stock_Forgeeee.DataAccess
         public PurchaseRepository() : base(new PurchaseSqlEntityMapper()) { }
         public PurchaseRepository(DatabaseService db) : base(db, new PurchaseSqlEntityMapper()) { }
 
+        public override IList<Purchase> GetAll()
+        {
+            ProcurementSchemaHelper.EnsureSchema(Db);
+            return base.GetAll();
+        }
+
+        public override Purchase GetById(int id, SqlConnection connection, SqlTransaction transaction)
+        {
+            if (connection == null) ProcurementSchemaHelper.EnsureSchema(Db);
+            return base.GetById(id, connection, transaction);
+        }
+
         public Purchase GetByPoNumber(string poNumber)
         {
             if (string.IsNullOrWhiteSpace(poNumber)) return null;
+            ProcurementSchemaHelper.EnsureSchema(Db);
             return Db.ExecuteSingle(
                 PurchaseSqlEntityMapper.SelectJoinedBase +
                 " WHERE LOWER(p.PurchaseOrderNumber) = LOWER(@PONumber);",
@@ -176,6 +209,7 @@ namespace Stock_Forgeeee.DataAccess
 
         public IList<Purchase> GetBySupplierId(int supplierId)
         {
+            ProcurementSchemaHelper.EnsureSchema(Db);
             return Db.ExecuteReader(
                 PurchaseSqlEntityMapper.SelectJoinedBase +
                 " WHERE p.SupplierId = @SupplierId ORDER BY p.OrderDate DESC, p.PurchaseId DESC;",
@@ -187,6 +221,7 @@ namespace Stock_Forgeeee.DataAccess
         public override bool Update(Purchase entity, SqlConnection connection, SqlTransaction transaction)
         {
             if (entity == null) throw new ArgumentNullException("entity");
+            if (connection == null) ProcurementSchemaHelper.EnsureSchema(Db);
             Purchase existing = GetById(entity.PurchaseId, connection, transaction);
             if (existing != null &&
                 (string.Equals(existing.Status, "Received", StringComparison.OrdinalIgnoreCase) ||
@@ -203,23 +238,132 @@ namespace Stock_Forgeeee.DataAccess
 
         public IList<Purchase> Search(string query = null, string status = null, int? supplierId = null)
         {
+            return GetFiltered(query, supplierId, status, null, null, null);
+        }
+
+        public IList<Purchase> GetFiltered(
+            string query = null,
+            int? supplierId = null,
+            string status = null,
+            string paymentStatus = null,
+            DateTime? fromDate = null,
+            DateTime? toDate = null)
+        {
+            ProcurementSchemaHelper.EnsureSchema(Db);
             return Db.ExecuteReader(
                 PurchaseSqlEntityMapper.SelectJoinedBase + @"
                   WHERE (@Status IS NULL OR p.Status = @Status)
+                    AND (@PaymentStatus IS NULL OR p.PaymentStatus = @PaymentStatus)
                     AND (@SupplierId IS NULL OR p.SupplierId = @SupplierId)
+                    AND (@FromDate IS NULL OR p.OrderDate >= @FromDate)
+                    AND (@ToDate IS NULL OR p.OrderDate <= @ToDate)
                     AND (@Pattern IS NULL
                          OR p.PurchaseOrderNumber LIKE @Pattern
                          OR s.SupplierName LIKE @Pattern)
                   ORDER BY p.OrderDate DESC, p.PurchaseId DESC;",
                 Mapper.Map,
-                cmd =>
+                cmd => BindPurchaseFilters(cmd, query, supplierId, status, paymentStatus, fromDate, toDate),
+                operationName: "PurchaseRepository.GetFiltered");
+        }
+
+        public PurchaseSearchResult GetFilteredPaged(
+            string query = null,
+            int? supplierId = null,
+            string status = null,
+            string paymentStatus = null,
+            DateTime? fromDate = null,
+            DateTime? toDate = null,
+            int pageNumber = 1,
+            int pageSize = 10)
+        {
+            if (pageNumber < 1) pageNumber = 1;
+            if (pageSize < 1) pageSize = 10;
+            int offset = (pageNumber - 1) * pageSize;
+
+            ProcurementSchemaHelper.EnsureSchema(Db);
+            var result = new PurchaseSearchResult();
+
+            const string whereClause = @"
+                WHERE (@Status IS NULL OR p.Status = @Status)
+                  AND (@PaymentStatus IS NULL OR p.PaymentStatus = @PaymentStatus)
+                  AND (@SupplierId IS NULL OR p.SupplierId = @SupplierId)
+                  AND (@FromDate IS NULL OR p.OrderDate >= @FromDate)
+                  AND (@ToDate IS NULL OR p.OrderDate <= @ToDate)
+                  AND (@Pattern IS NULL
+                       OR p.PurchaseOrderNumber LIKE @Pattern
+                       OR s.SupplierName LIKE @Pattern)";
+
+            using (SqlConnection conn = Db.OpenConnection())
+            {
+                using (var cmd = new SqlCommand(
+                    @"SELECT
+                          COUNT(*) AS TotalOrders,
+                          ISNULL(SUM(CASE WHEN p.Status NOT IN (N'Cancelled', N'Returned') THEN p.TotalAmount ELSE 0 END), 0) AS TotalValue,
+                          SUM(CASE WHEN p.Status IN (N'Pending', N'Approved', N'Partially Received') THEN 1 ELSE 0 END) AS PendingCount,
+                          SUM(CASE WHEN p.Status = N'Received' THEN 1 ELSE 0 END) AS CompletedCount,
+                          ISNULL(SUM(CASE WHEN p.Status NOT IN (N'Cancelled', N'Returned')
+                                               AND p.TotalAmount > ISNULL(pay.PaidAmount, 0)
+                                          THEN p.TotalAmount - ISNULL(pay.PaidAmount, 0) ELSE 0 END), 0) AS OutstandingPayable
+                      FROM dbo.Purchases p
+                      INNER JOIN dbo.Suppliers s ON s.SupplierId = p.SupplierId
+                      OUTER APPLY (
+                          SELECT ISNULL(SUM(pp.AmountPaid), 0) AS PaidAmount
+                          FROM dbo.PurchasePayments pp
+                          WHERE pp.PurchaseId = p.PurchaseId AND pp.Status = N'Success'
+                      ) pay
+                      " + whereClause + ";",
+                    conn))
                 {
-                    cmd.AddNullableStringParameter("@Status", 30, status);
-                    cmd.AddNullableIntParameter("@SupplierId", supplierId);
-                    string trimmed = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
-                    cmd.AddNullableStringParameter("@Pattern", 160, trimmed == null ? null : "%" + trimmed + "%");
-                },
-                operationName: "PurchaseRepository.Search");
+                    BindPurchaseFilters(cmd, query, supplierId, status, paymentStatus, fromDate, toDate);
+                    using (SqlDataReader r = cmd.ExecuteReader(CommandBehavior.SingleRow))
+                    {
+                        if (r.Read())
+                        {
+                            result.TotalCount = r.GetInt32Value("TotalOrders");
+                            result.TotalValue = r.GetDecimalValue("TotalValue");
+                            result.PendingCount = r.GetInt32Value("PendingCount");
+                            result.CompletedCount = r.GetInt32Value("CompletedCount");
+                            result.TotalOutstandingPayable = r.GetDecimalValue("OutstandingPayable");
+                        }
+                    }
+                }
+
+                result.Items = Db.ExecuteReader(
+                    PurchaseSqlEntityMapper.SelectJoinedBase + " " + whereClause + @"
+                      ORDER BY p.OrderDate DESC, p.PurchaseId DESC
+                      OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;",
+                    Mapper.Map,
+                    cmd =>
+                    {
+                        BindPurchaseFilters(cmd, query, supplierId, status, paymentStatus, fromDate, toDate);
+                        cmd.Parameters.Add("@Offset", SqlDbType.Int).Value = offset;
+                        cmd.Parameters.Add("@PageSize", SqlDbType.Int).Value = pageSize;
+                    },
+                    existingConnection: conn,
+                    operationName: "PurchaseRepository.GetFilteredPaged");
+            }
+
+            return result;
+        }
+
+        private static void BindPurchaseFilters(
+            SqlCommand cmd,
+            string query,
+            int? supplierId,
+            string status,
+            string paymentStatus,
+            DateTime? fromDate,
+            DateTime? toDate)
+        {
+            cmd.AddNullableStringParameter("@Status", 30, status);
+            cmd.AddNullableStringParameter("@PaymentStatus", 30, paymentStatus);
+            cmd.AddNullableIntParameter("@SupplierId", supplierId);
+            cmd.Parameters.Add("@FromDate", SqlDbType.DateTime2).Value =
+                fromDate.HasValue ? (object)fromDate.Value.Date : DBNull.Value;
+            cmd.Parameters.Add("@ToDate", SqlDbType.DateTime2).Value =
+                toDate.HasValue ? (object)toDate.Value.Date.AddDays(1).AddTicks(-1) : DBNull.Value;
+            string trimmed = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+            cmd.AddNullableStringParameter("@Pattern", 160, trimmed == null ? null : "%" + trimmed + "%");
         }
 
         public int CreatePurchaseWithItems(Purchase purchase, IList<PurchaseItem> items)
@@ -343,5 +487,15 @@ namespace Stock_Forgeeee.DataAccess
                 operationName: "PurchaseRepository.UpdateStatus");
             return affected > 0;
         }
+    }
+
+    public sealed class PurchaseSearchResult
+    {
+        public int TotalCount { get; set; }
+        public decimal TotalValue { get; set; }
+        public int PendingCount { get; set; }
+        public int CompletedCount { get; set; }
+        public decimal TotalOutstandingPayable { get; set; }
+        public IList<Purchase> Items { get; set; } = new List<Purchase>();
     }
 }

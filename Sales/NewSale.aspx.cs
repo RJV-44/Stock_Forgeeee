@@ -14,6 +14,7 @@ namespace Stock_Forgeeee.Sales
         protected DropDownList ddlCustomer;
         protected TextBox txtSalesDate;
         protected TextBox txtInvoiceNo;
+        protected DropDownList ddlOrderStatus;
         protected DropDownList ddlPaymentMethod;
         protected TextBox txtAddress;
         protected TextBox txtNotes;
@@ -91,14 +92,18 @@ namespace Stock_Forgeeee.Sales
                     return;
                 }
 
+                string orderStatus = ddlOrderStatus != null && !string.IsNullOrWhiteSpace(ddlOrderStatus.SelectedValue)
+                    ? ddlOrderStatus.SelectedValue
+                    : "Pending";
+
                 var sale = new Sale
                 {
                     InvoiceNumber = txtInvoiceNo.Text.Trim(),
                     CustomerId = customerId,
                     SaleDate = salesDate,
                     PaymentMethod = ddlPaymentMethod != null ? ddlPaymentMethod.SelectedValue : "Cash",
-                    PaymentStatus = "Pending",
-                    OrderStatus = "Draft",
+                    PaymentStatus = string.Equals(orderStatus, "Completed", StringComparison.OrdinalIgnoreCase) ? "Paid" : "Pending",
+                    OrderStatus = orderStatus,
                     DeliveryAddress = txtAddress != null ? txtAddress.Text.Trim() : null,
                     Notes = txtNotes != null ? txtNotes.Text.Trim() : null,
                     CreatedBy = WebFormHelpers.GetCurrentUserId(Session)

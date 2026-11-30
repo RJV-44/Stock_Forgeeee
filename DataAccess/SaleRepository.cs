@@ -207,9 +207,24 @@ namespace Stock_Forgeeee.DataAccess
                 operationName: "SaleRepository.Search");
         }
 
+        public static bool IsPendingReservationStatus(string orderStatus)
+        {
+            return string.Equals(orderStatus, "Pending", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(orderStatus, "Reserved", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(orderStatus, "Processing", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsFulfilledSaleStatus(string orderStatus)
+        {
+            return string.Equals(orderStatus, "Completed", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(orderStatus, "Confirmed", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(orderStatus, "Delivered", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>
-        /// Creates a sale header, line items, optional initial payment, and deducts inventory
-        /// (when OrderStatus is Confirmed/Completed) within one atomic SQL transaction.
+        /// Creates a sale header, line items, optional initial payment, and either reserves inventory
+        /// (when OrderStatus is Pending/Reserved/Processing) or deducts inventory
+        /// (when OrderStatus is Confirmed/Completed/Delivered) within one atomic SQL transaction.
         /// </summary>
         public int CreateSaleWithItemsAndPayment(
             Sale sale,
@@ -247,8 +262,8 @@ namespace Stock_Forgeeee.DataAccess
                 var saleItemRepo = new SaleItemRepository(Db);
                 var inventoryRepo = new InventoryRepository(Db);
 
-                bool deductStock = !string.Equals(sale.OrderStatus, "Draft", StringComparison.OrdinalIgnoreCase) &&
-                                   !string.Equals(sale.OrderStatus, "Cancelled", StringComparison.OrdinalIgnoreCase);
+                bool reserveOnly = IsPendingReservationStatus(sale.OrderStatus);
+                bool deductStock = IsFulfilledSaleStatus(sale.OrderStatus);
 
                 if (items != null)
                 {
@@ -269,7 +284,18 @@ namespace Stock_Forgeeee.DataAccess
                         item.SaleId = saleId;
                         saleItemRepo.Add(item, conn, tx);
 
-                        if (deductStock && item.Quantity > 0)
+                        if (reserveOnly)
+                        {
+                            inventoryRepo.ReserveStockInTransaction(
+                                conn,
+                                tx,
+                                item.ProductId,
+                                item.Quantity,
+                                sale.InvoiceNumber,
+                                "Reserved for pending sale " + sale.InvoiceNumber,
+                                sale.CreatedBy);
+                        }
+                        else if (deductStock)
                         {
                             inventoryRepo.AdjustStockInTransaction(
                                 conn,
@@ -294,6 +320,184 @@ namespace Stock_Forgeeee.DataAccess
             }, "SaleRepository.CreateSaleWithItemsAndPayment");
         }
 
+        public int AddSaleItemWithStockSync(int saleId, SaleItem item, int? userId)
+        {
+            if (item == null) throw new ArgumentNullException("item");
+            if (item.Quantity <= 0)
+                throw new DataAccessException(DataAccessErrorKind.Validation, "Sale quantity must be greater than zero.");
+            if (item.UnitPrice < 0 || item.DiscountAmount < 0)
+                throw new DataAccessException(DataAccessErrorKind.Validation, "Price and discount cannot be negative.");
+
+            return Db.ExecuteInTransaction((conn, tx) =>
+            {
+                Sale sale = GetById(saleId, conn, tx);
+                if (sale == null)
+                    throw new DataAccessException(DataAccessErrorKind.NotFound, "Sale record not found.");
+
+                if (string.Equals(sale.OrderStatus, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(sale.OrderStatus, "Refunded", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new DataAccessException(DataAccessErrorKind.Validation, "Cannot add items to a cancelled or refunded sale.");
+                }
+
+                if (!new ProductRepository(Db).AreAllProductsActive(new[] { item.ProductId }, conn, tx))
+                {
+                    throw new DataAccessException(DataAccessErrorKind.Validation, "Inactive or deleted products cannot be added to a sale.");
+                }
+
+                item.SaleId = saleId;
+                int saleItemId = new SaleItemRepository(Db).Add(item, conn, tx);
+                var inventoryRepo = new InventoryRepository(Db);
+
+                if (IsPendingReservationStatus(sale.OrderStatus))
+                {
+                    inventoryRepo.ReserveStockInTransaction(
+                        conn, tx, item.ProductId, item.Quantity,
+                        sale.InvoiceNumber, "Reserved for pending sale " + sale.InvoiceNumber, userId);
+                }
+                else if (IsFulfilledSaleStatus(sale.OrderStatus))
+                {
+                    inventoryRepo.AdjustStockInTransaction(
+                        conn, tx, item.ProductId, -item.Quantity,
+                        "SALE", sale.InvoiceNumber, "Sale invoice " + sale.InvoiceNumber, userId);
+                }
+
+                RecalculateSaleTotalsInTransaction(conn, tx, saleId);
+                return saleItemId;
+            }, "SaleRepository.AddSaleItemWithStockSync");
+        }
+
+        public bool RemoveSaleItemWithStockSync(int saleItemId, int? userId)
+        {
+            return Db.ExecuteInTransaction((conn, tx) =>
+            {
+                var itemRepo = new SaleItemRepository(Db);
+                SaleItem item = itemRepo.GetById(saleItemId, conn, tx);
+                if (item == null) return false;
+
+                Sale sale = GetById(item.SaleId, conn, tx);
+                if (sale == null) return false;
+
+                if (string.Equals(sale.OrderStatus, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(sale.OrderStatus, "Refunded", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new DataAccessException(DataAccessErrorKind.Validation, "Cannot modify a cancelled or refunded sale.");
+                }
+
+                var inventoryRepo = new InventoryRepository(Db);
+                if (IsPendingReservationStatus(sale.OrderStatus) && item.Quantity > 0)
+                {
+                    inventoryRepo.ReleaseReservedStockInTransaction(
+                        conn, tx, item.ProductId, item.Quantity,
+                        sale.InvoiceNumber, "Released reservation for removed item on " + sale.InvoiceNumber, userId);
+                }
+                else if (IsFulfilledSaleStatus(sale.OrderStatus) && item.Quantity > 0)
+                {
+                    inventoryRepo.AdjustStockInTransaction(
+                        conn, tx, item.ProductId, item.Quantity,
+                        "RETURN", sale.InvoiceNumber, "Item removed from sale " + sale.InvoiceNumber, userId);
+                }
+
+                itemRepo.Delete(saleItemId, conn, tx);
+                RecalculateSaleTotalsInTransaction(conn, tx, sale.SaleId);
+                return true;
+            }, "SaleRepository.RemoveSaleItemWithStockSync");
+        }
+
+        public bool UpdateOrderStatusWithStockSync(int saleId, string newStatus, int? userId)
+        {
+            if (string.IsNullOrWhiteSpace(newStatus))
+                throw new DataAccessException(DataAccessErrorKind.Validation, "Target order status is required.");
+
+            string targetStatus = newStatus.Trim();
+            if (string.Equals(targetStatus, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(targetStatus, "Refunded", StringComparison.OrdinalIgnoreCase))
+            {
+                return CancelOrRefundSale(saleId, targetStatus, userId);
+            }
+
+            return Db.ExecuteInTransaction((conn, tx) =>
+            {
+                Sale existing = GetById(saleId, conn, tx);
+                if (existing == null) return false;
+
+                if (string.Equals(existing.OrderStatus, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(existing.OrderStatus, "Refunded", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new DataAccessException(DataAccessErrorKind.Validation, "A cancelled or refunded sale cannot be reopened.");
+                }
+
+                if (string.Equals(existing.OrderStatus, targetStatus, StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                IList<SaleItem> items = Db.ExecuteReader(
+                    SaleItemSqlEntityMapper.SelectJoinedBase + " WHERE si.SaleId = @SaleId;",
+                    new SaleItemSqlEntityMapper().Map,
+                    cmd => cmd.Parameters.Add("@SaleId", SqlDbType.Int).Value = saleId,
+                    existingConnection: conn,
+                    existingTransaction: tx,
+                    operationName: "SaleRepository.UpdateOrderStatusWithStockSync.LoadItems");
+
+                var inventoryRepo = new InventoryRepository(Db);
+                bool wasPending = IsPendingReservationStatus(existing.OrderStatus);
+                bool wasFulfilled = IsFulfilledSaleStatus(existing.OrderStatus);
+                bool willReserve = IsPendingReservationStatus(targetStatus);
+                bool willFulfill = IsFulfilledSaleStatus(targetStatus);
+
+                foreach (SaleItem item in items)
+                {
+                    if (item.Quantity <= 0) continue;
+
+                    if (!wasPending && !wasFulfilled && willReserve)
+                    {
+                        inventoryRepo.ReserveStockInTransaction(
+                            conn, tx, item.ProductId, item.Quantity,
+                            existing.InvoiceNumber, "Reserved for pending sale " + existing.InvoiceNumber, userId);
+                    }
+                    else if (!wasPending && !wasFulfilled && willFulfill)
+                    {
+                        inventoryRepo.AdjustStockInTransaction(
+                            conn, tx, item.ProductId, -item.Quantity,
+                            "SALE", existing.InvoiceNumber, "Sale completed " + existing.InvoiceNumber, userId);
+                    }
+                    else if (wasPending && willFulfill)
+                    {
+                        inventoryRepo.CommitReservedStockInTransaction(
+                            conn, tx, item.ProductId, item.Quantity,
+                            existing.InvoiceNumber, "Fulfilled reserved sale " + existing.InvoiceNumber, userId);
+                    }
+                    else if (wasPending && !willReserve && !willFulfill)
+                    {
+                        inventoryRepo.ReleaseReservedStockInTransaction(
+                            conn, tx, item.ProductId, item.Quantity,
+                            existing.InvoiceNumber, "Moved to " + targetStatus + " on " + existing.InvoiceNumber, userId);
+                    }
+                    else if (wasFulfilled && willReserve)
+                    {
+                        inventoryRepo.AdjustStockInTransaction(
+                            conn, tx, item.ProductId, item.Quantity,
+                            "RETURN", existing.InvoiceNumber, "Moved back to pending on " + existing.InvoiceNumber, userId);
+                        inventoryRepo.ReserveStockInTransaction(
+                            conn, tx, item.ProductId, item.Quantity,
+                            existing.InvoiceNumber, "Reserved on status change " + existing.InvoiceNumber, userId);
+                    }
+                }
+
+                Db.ExecuteNonQuery(
+                    "UPDATE dbo.Sales SET OrderStatus = @Status, UpdatedAt = GETDATE() WHERE SaleId = @SaleId;",
+                    cmd =>
+                    {
+                        cmd.Parameters.Add("@Status", SqlDbType.NVarChar, 30).Value = targetStatus;
+                        cmd.Parameters.Add("@SaleId", SqlDbType.Int).Value = saleId;
+                    },
+                    conn,
+                    tx,
+                    "SaleRepository.UpdateOrderStatusWithStockSync.UpdateStatus");
+
+                return true;
+            }, "SaleRepository.UpdateOrderStatusWithStockSync");
+        }
+
         public bool CancelOrRefundSale(int saleId, string newStatus, int? userId)
         {
             return Db.ExecuteInTransaction((conn, tx) =>
@@ -301,10 +505,8 @@ namespace Stock_Forgeeee.DataAccess
                 Sale existing = GetById(saleId, conn, tx);
                 if (existing == null) return false;
 
-                bool wasActiveOrder =
-                    !string.Equals(existing.OrderStatus, "Draft", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(existing.OrderStatus, "Cancelled", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(existing.OrderStatus, "Refunded", StringComparison.OrdinalIgnoreCase);
+                bool wasReservedOrder = IsPendingReservationStatus(existing.OrderStatus);
+                bool wasFulfilledOrder = IsFulfilledSaleStatus(existing.OrderStatus);
 
                 Db.ExecuteNonQuery(
                     "UPDATE dbo.Sales SET OrderStatus = @Status, UpdatedAt = GETDATE() WHERE SaleId = @SaleId;",
@@ -317,7 +519,7 @@ namespace Stock_Forgeeee.DataAccess
                     tx,
                     "SaleRepository.CancelOrRefundSale.UpdateStatus");
 
-                if (wasActiveOrder)
+                if (wasReservedOrder || wasFulfilledOrder)
                 {
                     IList<SaleItem> items = Db.ExecuteReader(
                         SaleItemSqlEntityMapper.SelectJoinedBase + " WHERE si.SaleId = @SaleId;",
@@ -330,7 +532,20 @@ namespace Stock_Forgeeee.DataAccess
                     var inventoryRepo = new InventoryRepository(Db);
                     foreach (SaleItem item in items)
                     {
-                        if (item.Quantity > 0)
+                        if (item.Quantity <= 0) continue;
+
+                        if (wasReservedOrder)
+                        {
+                            inventoryRepo.ReleaseReservedStockInTransaction(
+                                conn,
+                                tx,
+                                item.ProductId,
+                                item.Quantity,
+                                existing.InvoiceNumber,
+                                "Reservation released due to " + newStatus + " on " + existing.InvoiceNumber,
+                                userId);
+                        }
+                        else
                         {
                             inventoryRepo.AdjustStockInTransaction(
                                 conn,
@@ -347,6 +562,33 @@ namespace Stock_Forgeeee.DataAccess
 
                 return true;
             }, "SaleRepository.CancelOrRefundSale");
+        }
+
+        private void RecalculateSaleTotalsInTransaction(SqlConnection conn, SqlTransaction tx, int saleId)
+        {
+            Db.ExecuteNonQuery(
+                @"UPDATE s
+                  SET SubTotal = ISNULL(agg.SubTotal, 0),
+                      DiscountAmount = ISNULL(agg.DiscountAmount, 0),
+                      TaxAmount = ISNULL(agg.TaxAmount, 0),
+                      TotalAmount = ISNULL(agg.SubTotal - agg.DiscountAmount + agg.TaxAmount, 0),
+                      UpdatedAt = GETDATE()
+                  FROM dbo.Sales s
+                  OUTER APPLY (
+                      SELECT
+                          SUM(CAST(si.Quantity AS DECIMAL(18,2)) * si.UnitPrice) AS SubTotal,
+                          SUM(si.DiscountAmount) AS DiscountAmount,
+                          SUM(CASE WHEN (CAST(si.Quantity AS DECIMAL(18,2)) * si.UnitPrice - si.DiscountAmount) > 0
+                                   THEN ((CAST(si.Quantity AS DECIMAL(18,2)) * si.UnitPrice - si.DiscountAmount) * si.TaxRate / 100.0)
+                                   ELSE 0 END) AS TaxAmount
+                      FROM dbo.SalesItems si
+                      WHERE si.SaleId = s.SaleId
+                  ) agg
+                  WHERE s.SaleId = @SaleId;",
+                cmd => cmd.Parameters.Add("@SaleId", SqlDbType.Int).Value = saleId,
+                conn,
+                tx,
+                "SaleRepository.RecalculateSaleTotals");
         }
     }
 }

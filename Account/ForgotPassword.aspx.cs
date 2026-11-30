@@ -45,10 +45,19 @@ namespace Stock_Forgeeee.Account
 
             try
             {
+                var resetBaseBuilder = new UriBuilder(
+                    Request.Url.GetLeftPart(UriPartial.Authority) +
+                    ResolveUrl("~/Account/ResetPassword.aspx"));
+                if (Global.IsHttpsEnforcementEnabled(Context) || Global.IsHttpsRequest(Request))
+                {
+                    resetBaseBuilder.Scheme = Uri.UriSchemeHttps;
+                    if (resetBaseBuilder.Port == 80)
+                        resetBaseBuilder.Port = -1;
+                }
+
                 string resetUrl = new AccountService().CreatePasswordReset(
                     email,
-                    new Uri(Request.Url.GetLeftPart(UriPartial.Authority) +
-                             ResolveUrl("~/Account/ResetPassword.aspx")));
+                    resetBaseBuilder.Uri);
                 // Do not reveal whether an account exists or is active.
             }
             catch

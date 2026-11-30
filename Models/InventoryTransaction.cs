@@ -17,5 +17,31 @@ namespace Stock_Forgeeee.Models
         public string Sku { get; set; }
         public string ProductName { get; set; }
         public string CreatedByName { get; set; }
+        public int? VoidedByTransactionId { get; set; }
+
+        public bool IsVoided
+        {
+            get { return VoidedByTransactionId.HasValue; }
+        }
+
+        public bool IsReservationEvent
+        {
+            get
+            {
+                return string.Equals(TransactionType, "RESERVE", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(TransactionType, "RELEASE", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        public bool IsAdjustableMovement
+        {
+            get
+            {
+                if (IsVoided) return false;
+                return string.Equals(TransactionType, "ADJUSTMENT", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(TransactionType, "DAMAGED", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(TransactionType, "ADJUSTMENT CORR", StringComparison.OrdinalIgnoreCase);
+            }
+        }
     }
 }

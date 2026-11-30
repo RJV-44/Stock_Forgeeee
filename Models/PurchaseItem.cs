@@ -9,6 +9,16 @@ namespace Stock_Forgeeee.Models
         public decimal UnitCost { get; set; }
         public decimal TotalCost { get; set; }
         public int ReceivedQuantity { get; set; }
+        public int RejectedQuantity { get; set; }
+
+        public int RemainingQuantity
+        {
+            get
+            {
+                int rem = Quantity - ReceivedQuantity;
+                return rem > 0 ? rem : 0;
+            }
+        }
 
         // Joined display fields
         public string Sku { get; set; }

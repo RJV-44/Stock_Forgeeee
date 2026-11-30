@@ -196,6 +196,7 @@
     <Compile Include="Models\Product.cs" />
     <Compile Include="Models\Purchase.cs" />
     <Compile Include="Models\PurchaseItem.cs" />
+    <Compile Include="Models\PurchasePayment.cs" />
     <Compile Include="Models\PurchaseReceipt.cs" />
     <Compile Include="Models\RolePermissionModels.cs" />
     <Compile Include="Models\Sale.cs" />
@@ -218,10 +219,12 @@
     <Compile Include="DataAccess\InventoryTransactionRepository.cs" />
     <Compile Include="DataAccess\InvoicePaymentRepository.cs" />
     <Compile Include="DataAccess\NotificationRepository.cs" />
+    <Compile Include="DataAccess\ProcurementSchemaHelper.cs" />
     <Compile Include="DataAccess\ProductRepository.cs" />
     <Compile Include="DataAccess\ProductImageHelper.cs" />
     <Compile Include="DataAccess\ProductSqlEntityMapper.cs" />
     <Compile Include="DataAccess\PurchaseItemRepository.cs" />
+    <Compile Include="DataAccess\PurchasePaymentRepository.cs" />
     <Compile Include="DataAccess\PurchaseReceiptRepository.cs" />
     <Compile Include="DataAccess\PurchaseRepository.cs" />
     <Compile Include="DataAccess\ReportAccessGuard.cs" />
